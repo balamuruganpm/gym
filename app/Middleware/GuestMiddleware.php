@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Controllers\AuthController;
 use App\Services\Session;
 
 class GuestMiddleware implements MiddlewareInterface
@@ -14,7 +15,9 @@ class GuestMiddleware implements MiddlewareInterface
         $user = Session::get('user');
 
         if ($user) {
-            header('Location: ' . url('dashboard'));
+            $role = (string) (Session::get('user_role') ?? ($user['role'] ?? 'owner'));
+            $target = ltrim(AuthController::resolveRoleRedirect($role), '/');
+            header('Location: ' . url($target));
             exit;
         }
 

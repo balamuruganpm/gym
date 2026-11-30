@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Services\Database;
+use App\Services\Policy;
 use App\Services\Session;
 use App\Services\TenantContext;
 
@@ -15,7 +16,7 @@ class AuditLogController extends Controller
         $gymId = TenantContext::getGymId();
         $userRole = (string) (Session::get('user.role') ?? Session::get('user_role') ?? '');
 
-        if ($userRole !== 'owner') {
+        if (!Policy::allows($userRole, 'audit_logs.view')) {
             http_response_code(403);
             return view('errors.404', ['message' => 'Access Denied. Only Gym Owners can inspect security audit logs.']);
         }

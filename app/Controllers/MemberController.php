@@ -355,8 +355,9 @@ class MemberController extends Controller
             default => 'jpg',
         };
 
-        $filename = 'member_' . uniqid('', true) . '.' . $ext;
-        $uploadDir = dirname(__DIR__, 2) . '/public/uploads/members';
+        $filename = 'member_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        // ISS-10: Store photos outside public/ web root
+        $uploadDir = dirname(__DIR__, 2) . '/storage/uploads/members';
 
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
@@ -364,10 +365,46 @@ class MemberController extends Controller
 
         $targetPath = $uploadDir . '/' . $filename;
         if (move_uploaded_file($file['tmp_name'], $targetPath)) {
-            return 'uploads/members/' . $filename;
+            return 'storage/uploads/members/' . $filename;
         }
 
         return null;
+    }
+
+    /**
+     * Serve member photo securely after verifying tenant ownership (ISS-10).
+     */
+    public function photo(string $id): void
+    {
+        $gymId = TenantContext::getGymId();
+        $member = Member::find((int) $id, $gymId);
+        if (!$member || empty($member['photo_path'])) {
+            http_response_code(404);
+            exit('Not found');
+        }
+
+        $baseDir = dirname(__DIR__, 2);
+        $rel = ltrim((string) $member['photo_path'], '/\\');
+        $candidate = str_starts_with($rel, 'storage/')
+            ? $baseDir . '/' . $rel
+            : $baseDir . '/public/' . $rel;
+
+        $realBase = realpath($baseDir);
+        $realFile = realpath($candidate);
+        if (!$realFile || !$realBase || !str_starts_with($realFile, $realBase) || !is_file($realFile)) {
+            http_response_code(404);
+            exit('Not found');
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = finfo_file($finfo, $realFile) ?: 'application/octet-stream';
+        finfo_close($finfo);
+
+        header('Content-Type: ' . $mime);
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=3600');
+        readfile($realFile);
+        exit;
     }
 
     /**

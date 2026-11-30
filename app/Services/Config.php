@@ -15,28 +15,17 @@ class Config
             return;
         }
 
-        // Load .env if present
-        $envFile = $baseDir . '/.env';
-        if (file_exists($envFile)) {
-            $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-            foreach ($lines as $line) {
-                $line = trim($line);
-                if (empty($line) || str_starts_with($line, '#')) {
-                    continue;
-                }
-                if (str_contains($line, '=')) {
-                    [$key, $value] = explode('=', $line, 2);
-                    $key = trim($key);
-                    $value = trim($value);
-                    // Remove surrounding quotes if present
-                    if ((str_starts_with($value, '"') && str_ends_with($value, '"')) ||
-                        (str_starts_with($value, "'") && str_ends_with($value, "'"))) {
-                        $value = substr($value, 1, -1);
-                    }
-                    $_ENV[$key] = $value;
-                    putenv("{$key}={$value}");
-                }
-            }
+        // Determine environment before loading files so .env.testing can take precedence
+        $appEnv = $_ENV['APP_ENV'] ?? (getenv('APP_ENV') !== false ? getenv('APP_ENV') : null);
+
+        $envFiles = [];
+        if ($appEnv === 'testing' && file_exists($baseDir . '/.env.testing')) {
+            $envFiles[] = $baseDir . '/.env.testing';
+        }
+        $envFiles[] = $baseDir . '/.env';
+
+        foreach ($envFiles as $envFile) {
+            self::loadEnvFile($envFile);
         }
 
         // Load config files
@@ -49,6 +38,42 @@ class Config
         }
 
         self::$loaded = true;
+    }
+
+    private static function loadEnvFile(string $envFile): void
+    {
+        if (!file_exists($envFile)) {
+            return;
+        }
+
+        $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if (empty($line) || str_starts_with($line, '#')) {
+                continue;
+            }
+            if (str_contains($line, '=')) {
+                [$key, $value] = explode('=', $line, 2);
+                $key = trim($key);
+                $value = trim($value);
+                // Remove surrounding quotes if present
+                if ((str_starts_with($value, '"') && str_ends_with($value, '"')) ||
+                    (str_starts_with($value, "'") && str_ends_with($value, "'"))) {
+                    $value = substr($value, 1, -1);
+                }
+
+                // Respect existing environment variables (never overwrite process/test overrides)
+                if (array_key_exists($key, $_ENV) || getenv($key) !== false) {
+                    if (!array_key_exists($key, $_ENV) && getenv($key) !== false) {
+                        $_ENV[$key] = getenv($key);
+                    }
+                    continue;
+                }
+
+                $_ENV[$key] = $value;
+                putenv("{$key}={$value}");
+            }
+        }
     }
 
     public static function get(string $key, mixed $default = null): mixed

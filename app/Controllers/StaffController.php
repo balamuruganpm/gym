@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Services\Database;
+use App\Services\Policy;
 use App\Services\Session;
 use App\Services\TenantContext;
 use App\Validators\Validator;
@@ -71,8 +72,6 @@ class StaffController extends Controller
 
                 if ($existingUser) {
                     $userId = (int) $existingUser['id'];
-
-                    // Check if already in this gym
                     $existingGymUser = Database::fetchOne("
                         SELECT * FROM `gym_users` WHERE `gym_id` = :gym_id AND `user_id` = :user_id LIMIT 1
                     ", [':gym_id' => $gymId, ':user_id' => $userId]);
@@ -80,6 +79,9 @@ class StaffController extends Controller
                     if ($existingGymUser) {
                         throw new \RuntimeException("This user is already a member of this gym's staff team.");
                     }
+
+                    // ISS-04: Never silently hijack an existing user from another tenant without consent
+                    throw new \RuntimeException("An account with this email already exists on the platform. Cross-tenant account linking requires an explicit user invitation.");
                 } else {
                     // Create user
                     $stmtUser = $pdo->prepare("
@@ -105,6 +107,18 @@ class StaffController extends Controller
                     ':user_id' => $userId,
                     ':role' => $role,
                 ]);
+
+                // Audit Log
+                $actorId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+                $pdo->prepare("
+                    INSERT INTO `audit_logs` (`gym_id`, `user_id`, `action`, `entity_type`, `entity_id`, `details`, `created_at`)
+                    VALUES (:gym_id, :actor, 'staff.created', 'user', :target, :details, NOW())
+                ")->execute([
+                    ':gym_id' => $gymId,
+                    ':actor' => $actorId ?: null,
+                    ':target' => $userId,
+                    ':details' => json_encode(['email' => $email, 'role' => $role]),
+                ]);
             });
 
             $this->redirect('staff', ['success' => "Staff member {$name} added successfully!"]);
@@ -118,7 +132,7 @@ class StaffController extends Controller
         $gymId = TenantContext::getGymId();
         $currentUserRole = Session::get('user.role') ?? Session::get('user_role');
 
-        if ($currentUserRole !== 'owner') {
+        if (!Policy::allows($currentUserRole, 'staff.manage')) {
             $this->back(['error' => 'Only the gym owner can modify staff access.']);
         }
 
@@ -139,5 +153,40 @@ class StaffController extends Controller
         ]);
 
         $this->redirect('staff', ['success' => 'Staff access status updated.']);
+    }
+
+    /**
+     * Unlock a locked user account belonging to the current gym (ISS-03).
+     */
+    public function unlock(string $id): void
+    {
+        $gymId = TenantContext::getGymId();
+        $currentUserRole = (string) (Session::get('user.role') ?? Session::get('user_role') ?? '');
+        if (!Policy::allows($currentUserRole, 'staff.manage')) {
+            $this->back(['error' => 'Only the gym owner can unlock user accounts.']);
+        }
+
+        $targetUserId = (int) $id;
+        $gymUser = Database::fetchOne(
+            "SELECT `id` FROM `gym_users` WHERE `gym_id` = :g AND `user_id` = :u LIMIT 1",
+            [':g' => $gymId, ':u' => $targetUserId]
+        );
+        if (!$gymUser) {
+            $this->back(['error' => 'User does not belong to this gym.']);
+        }
+
+        Database::query(
+            "UPDATE `users` SET `status` = 'active', `failed_logins` = 0, `updated_at` = NOW() WHERE `id` = :u AND `is_supreme_leader` = 0",
+            [':u' => $targetUserId]
+        );
+
+        $actorId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+        Database::query(
+            "INSERT INTO `audit_logs` (`gym_id`, `user_id`, `action`, `entity_type`, `entity_id`, `details`, `created_at`)
+             VALUES (:g, :a, 'user.unlocked', 'user', :u, :d, NOW())",
+            [':g' => $gymId, ':a' => $actorId ?: null, ':u' => $targetUserId, ':d' => json_encode(['unlocked_by' => $actorId])]
+        );
+
+        $this->redirect('staff', ['success' => 'User account unlocked and failed login counter reset.']);
     }
 }

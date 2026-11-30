@@ -2,13 +2,10 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/../app/helpers.php';
 
-use App\Services\Config;
 use App\Services\Database;
-
-Config::load(__DIR__ . '/..');
 
 echo "=== Running Phase 6 Tests (Staff Management, Audit Logs & Settings) ===\n\n";
 

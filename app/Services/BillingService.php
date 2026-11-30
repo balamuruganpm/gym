@@ -7,58 +7,111 @@ namespace App\Services;
 class BillingService
 {
     /**
-     * Generate unique sequential/random receipt number per gym.
+     * Generate collision-safe receipt number per gym.
      */
     public static function generateReceiptNumber(int $gymId): string
     {
         $year = date('Y');
-        $random = rand(10000, 99999);
-        return "REC-{$year}-{$random}";
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $token = strtoupper(bin2hex(random_bytes(4)));
+            $candidate = "REC-{$year}-{$token}";
+            $exists = Database::fetchOne(
+                "SELECT id FROM `payments` WHERE `gym_id` = :gym_id AND `receipt_number` = :receipt LIMIT 1",
+                [':gym_id' => $gymId, ':receipt' => $candidate]
+            );
+            if (!$exists) {
+                return $candidate;
+            }
+        }
+        throw new \RuntimeException("Unable to generate a unique receipt number after multiple attempts.");
     }
 
     /**
-     * Record a new payment transaction with transaction safety.
+     * Record a new payment transaction with row locking, overpayment guard, and optional idempotency.
      */
     public static function recordPayment(int $gymId, int $userId, array $data): int
     {
-        $amount = (float) ($data['amount'] ?? 0);
-        if ($amount <= 0) {
+        $amountCents = Money::toCents($data['amount'] ?? 0);
+        if ($amountCents <= 0) {
             throw new \InvalidArgumentException("Payment amount must be greater than zero.");
         }
 
         $memberId = (int) ($data['member_id'] ?? 0);
         $membershipId = (int) ($data['membership_id'] ?? 0);
-
-        // Verify membership belongs to member and tenant gym
-        $membership = Database::fetchOne("
-            SELECT * FROM `memberships` 
-            WHERE `id` = :id AND `member_id` = :member_id AND `gym_id` = :gym_id LIMIT 1
-        ", [
-            ':id' => $membershipId,
-            ':member_id' => $memberId,
-            ':gym_id' => $gymId,
-        ]);
-
-        if (!$membership) {
-            throw new \InvalidArgumentException("Invalid membership subscription for this member.");
-        }
-
-        $receiptNumber = !empty($data['receipt_number']) ? trim($data['receipt_number']) : self::generateReceiptNumber($gymId);
-        $paymentDate = !empty($data['payment_date']) ? $data['payment_date'] : date('Y-m-d');
+        $paymentDate = !empty($data['payment_date']) ? trim((string) $data['payment_date']) : date('Y-m-d');
         $paymentMethod = $data['payment_method'] ?? 'cash';
-        $referenceNumber = !empty($data['reference_number']) ? trim($data['reference_number']) : null;
-        $notes = !empty($data['notes']) ? trim($data['notes']) : null;
+        $referenceNumber = !empty($data['reference_number']) ? trim((string) $data['reference_number']) : null;
+        $notes = !empty($data['notes']) ? trim((string) $data['notes']) : null;
+        $idempotencyKey = !empty($data['idempotency_key']) ? substr(trim((string) $data['idempotency_key']), 0, 64) : null;
+        $requestedReceipt = !empty($data['receipt_number']) ? trim((string) $data['receipt_number']) : null;
 
-        return Database::transaction(function (\PDO $pdo) use ($gymId, $membershipId, $memberId, $userId, $receiptNumber, $amount, $paymentMethod, $paymentDate, $referenceNumber, $notes) {
+        return Database::transaction(function (\PDO $pdo) use (
+            $gymId, $membershipId, $memberId, $userId, $requestedReceipt,
+            $amountCents, $paymentMethod, $paymentDate, $referenceNumber, $notes, $idempotencyKey
+        ) {
+            // 1. Idempotency check if key supplied
+            if ($idempotencyKey !== null) {
+                $stmtIdem = $pdo->prepare("
+                    SELECT `id` FROM `payments`
+                    WHERE `gym_id` = :gym_id AND `idempotency_key` = :key
+                    LIMIT 1
+                ");
+                $stmtIdem->execute([':gym_id' => $gymId, ':key' => $idempotencyKey]);
+                $existingId = $stmtIdem->fetchColumn();
+                if ($existingId !== false) {
+                    return (int) $existingId;
+                }
+            }
+
+            // 2. Lock target membership row to prevent concurrent overpayment races
+            $stmtMem = $pdo->prepare("
+                SELECT * FROM `memberships`
+                WHERE `id` = :id AND `member_id` = :member_id AND `gym_id` = :gym_id
+                FOR UPDATE
+            ");
+            $stmtMem->execute([
+                ':id' => $membershipId,
+                ':member_id' => $memberId,
+                ':gym_id' => $gymId,
+            ]);
+            $membership = $stmtMem->fetch(\PDO::FETCH_ASSOC);
+
+            if (!$membership) {
+                throw new \InvalidArgumentException("Invalid membership subscription for this member.");
+            }
+            if ($membership['status'] === 'cancelled') {
+                throw new \InvalidArgumentException("Cannot record payment against a cancelled membership.");
+            }
+
+            // 3. Verify remaining balance using integer minor units (cents/paise)
+            $stmtPaid = $pdo->prepare("
+                SELECT COALESCE(SUM(`amount`), '0.00')
+                FROM `payments`
+                WHERE `membership_id` = :membership_id AND `gym_id` = :gym_id AND `status` = 'paid'
+            ");
+            $stmtPaid->execute([':membership_id' => $membershipId, ':gym_id' => $gymId]);
+            $paidCents = Money::toCents((string) $stmtPaid->fetchColumn());
+            $agreedCents = Money::toCents((string) $membership['agreed_price']);
+            $remainingCents = Money::maxZero($agreedCents - $paidCents);
+
+            if ($amountCents > $remainingCents) {
+                throw new \InvalidArgumentException(
+                    "Payment amount (" . Money::fromCents($amountCents) . ") exceeds remaining membership balance (" . Money::fromCents($remainingCents) . ")."
+                );
+            }
+
+            $receiptNumber = $requestedReceipt ?? self::generateReceiptNumber($gymId);
+            $amountStr = Money::fromCents($amountCents);
+
             $stmt = $pdo->prepare("
                 INSERT INTO `payments` (
                     `gym_id`, `membership_id`, `member_id`, `user_id`, 
                     `receipt_number`, `amount`, `payment_method`, `payment_date`, 
-                    `reference_number`, `notes`, `status`, `created_at`
+                    `reference_number`, `idempotency_key`, `notes`, `status`, `created_at`
                 ) VALUES (
                     :gym_id, :membership_id, :member_id, :user_id, 
                     :receipt_number, :amount, :payment_method, :payment_date, 
-                    :reference_number, :notes, 'paid', NOW()
+                    :reference_number, :idempotency_key, :notes, 'paid', NOW()
                 )
             ");
 
@@ -68,10 +121,11 @@ class BillingService
                 ':member_id' => $memberId,
                 ':user_id' => $userId,
                 ':receipt_number' => $receiptNumber,
-                ':amount' => $amount,
+                ':amount' => $amountStr,
                 ':payment_method' => $paymentMethod,
                 ':payment_date' => $paymentDate,
                 ':reference_number' => $referenceNumber,
+                ':idempotency_key' => $idempotencyKey,
                 ':notes' => $notes,
             ]);
 
@@ -88,7 +142,7 @@ class BillingService
 
             $details = json_encode([
                 'receipt_number' => $receiptNumber,
-                'amount' => $amount,
+                'amount' => $amountStr,
                 'method' => $paymentMethod,
                 'member_id' => $memberId,
                 'membership_id' => $membershipId,
@@ -106,7 +160,7 @@ class BillingService
     }
 
     /**
-     * Void/Reverse an existing payment with mandatory reason and immutable audit log.
+     * Void/Reverse an existing payment with row locking, mandatory reason, and immutable audit log.
      * Voided payments are never counted towards revenue or member balances.
      */
     public static function voidPayment(int $gymId, int $paymentId, int $actorUserId, string $reason): bool
@@ -116,23 +170,24 @@ class BillingService
             throw new \InvalidArgumentException("A valid reason is required to void a payment.");
         }
 
-        $payment = Database::fetchOne("
-            SELECT * FROM `payments` 
-            WHERE `id` = :id AND `gym_id` = :gym_id LIMIT 1
-        ", [
-            ':id' => $paymentId,
-            ':gym_id' => $gymId,
-        ]);
+        return Database::transaction(function (\PDO $pdo) use ($gymId, $paymentId, $actorUserId, $reason) {
+            // Lock payment row to prevent concurrent double-voiding
+            $stmtPay = $pdo->prepare("
+                SELECT * FROM `payments`
+                WHERE `id` = :id AND `gym_id` = :gym_id
+                FOR UPDATE
+            ");
+            $stmtPay->execute([':id' => $paymentId, ':gym_id' => $gymId]);
+            $payment = $stmtPay->fetch(\PDO::FETCH_ASSOC);
 
-        if (!$payment) {
-            throw new \InvalidArgumentException("Payment not found or does not belong to this gym.");
-        }
+            if (!$payment) {
+                throw new \InvalidArgumentException("Payment not found or does not belong to this gym.");
+            }
 
-        if ($payment['status'] === 'voided') {
-            throw new \InvalidArgumentException("This payment is already voided.");
-        }
+            if ($payment['status'] !== 'paid') {
+                throw new \InvalidArgumentException("This payment cannot be voided (current status: {$payment['status']}).");
+            }
 
-        return Database::transaction(function (\PDO $pdo) use ($gymId, $payment, $paymentId, $actorUserId, $reason) {
             // 1. Mark payment as voided
             $stmtUpdate = $pdo->prepare("
                 UPDATE `payments` 
@@ -183,14 +238,15 @@ class BillingService
     }
 
     /**
-     * Calculate outstanding balance for a member:
-     * balance = agreed_price - SUM(valid_payments)
+     * Calculate outstanding balance for a member across all non-cancelled memberships:
+     * balance = SUM(agreed_price) - SUM(valid_payments)
      */
     public static function getMemberBalance(int $gymId, int $memberId): float
     {
         $sql = "
             SELECT 
-                GREATEST(0, COALESCE(SUM(m.agreed_price), 0) - COALESCE(SUM(p.paid_amount), 0)) as total_due
+                COALESCE(SUM(m.agreed_price), '0.00') as total_agreed,
+                COALESCE(SUM(p.paid_amount), '0.00') as total_paid
             FROM `memberships` m
             LEFT JOIN (
                 SELECT membership_id, SUM(amount) as paid_amount
@@ -198,7 +254,7 @@ class BillingService
                 WHERE `status` = 'paid' AND `gym_id` = :g1
                 GROUP BY membership_id
             ) p ON p.membership_id = m.id
-            WHERE m.gym_id = :g2 AND m.member_id = :member_id
+            WHERE m.gym_id = :g2 AND m.member_id = :member_id AND m.status != 'cancelled'
         ";
 
         $res = Database::fetchOne($sql, [
@@ -207,7 +263,10 @@ class BillingService
             ':member_id' => $memberId,
         ]);
 
-        return max(0.0, (float) ($res['total_due'] ?? 0));
+        $agreedCents = Money::toCents((string) ($res['total_agreed'] ?? '0.00'));
+        $paidCents = Money::toCents((string) ($res['total_paid'] ?? '0.00'));
+
+        return Money::toFloat(Money::maxZero($agreedCents - $paidCents));
     }
 
     /**

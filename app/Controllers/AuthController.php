@@ -30,22 +30,51 @@ class AuthController extends Controller
             $this->back(['errors' => $validator->errors()]);
         }
 
-        $email = trim($_POST['email']);
+        $email = strtolower(trim($_POST['email']));
         $password = (string) $_POST['password'];
+
+        // Session-based rate limiting per IP/email window (max 5 failures per 15 min)
+        $rateKey = 'login_attempts_' . md5($email . '|' . ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
+        $attemptInfo = Session::get($rateKey, ['count' => 0, 'window_start' => time()]);
+        if (time() - (int) $attemptInfo['window_start'] > 900) {
+            $attemptInfo = ['count' => 0, 'window_start' => time()];
+        }
+        if ((int) $attemptInfo['count'] >= 5) {
+            Logger::security('Login rate limit exceeded', ['email' => $email, 'ip' => $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1']);
+            $this->back(['error' => 'Too many failed login attempts. Please wait 15 minutes and try again.']);
+        }
 
         $user = Database::fetchOne("SELECT * FROM `users` WHERE `email` = :email LIMIT 1", [
             ':email' => $email
         ]);
 
+        if ($user && $user['status'] === 'locked') {
+            $this->back(['error' => 'Your account is locked due to repeated failed login attempts. Please contact support.']);
+        }
+
         if (!$user || !password_verify($password, $user['password_hash'])) {
-            // Increment failed login if user exists
+            $attemptInfo['count'] = (int) $attemptInfo['count'] + 1;
+            Session::set($rateKey, $attemptInfo);
+
             if ($user) {
-                Database::query("UPDATE `users` SET `failed_logins` = `failed_logins` + 1 WHERE `id` = :id", [
-                    ':id' => $user['id']
-                ]);
+                $newFails = (int) ($user['failed_logins'] ?? 0) + 1;
+                if ($newFails >= 5) {
+                    Database::query("UPDATE `users` SET `failed_logins` = :f, `status` = 'locked' WHERE `id` = :id", [
+                        ':f' => $newFails,
+                        ':id' => $user['id'],
+                    ]);
+                    Logger::security('Account locked after 5 failed login attempts', ['user_id' => $user['id'], 'email' => $email]);
+                } else {
+                    Database::query("UPDATE `users` SET `failed_logins` = :f WHERE `id` = :id", [
+                        ':f' => $newFails,
+                        ':id' => $user['id'],
+                    ]);
+                }
             }
             $this->back(['error' => 'Invalid email address or password.']);
         }
+
+        Session::remove($rateKey);
 
         if ($user['status'] !== 'active') {
             $this->back(['error' => 'Your account is currently inactive or locked. Please contact support.']);

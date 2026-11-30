@@ -132,6 +132,23 @@ function is_active_route(string $keyword, string $uri): string {
 
         <?php else: ?>
             <!-- ================= Owner / Staff Gym Navigation ================= -->
+            <?php
+            $pendingReqCount = 0;
+            $activeGymId = (int) (\App\Services\Session::get('gym_id') ?? 0);
+            if ($activeGymId > 0) {
+                try {
+                    $pendingReqCount = (int) \App\Services\Database::query(
+                        "SELECT COUNT(*) FROM `member_payment_requests` WHERE `gym_id` = :g AND `status` = 'pending'",
+                        [':g' => $activeGymId]
+                    )->fetchColumn();
+                } catch (\Throwable $e) {
+                    $pendingReqCount = 0;
+                }
+            }
+            ?>
+            <li class="mt-2 mb-1 px-3">
+                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Workspace</span>
+            </li>
             <li>
                 <a href="<?= url('dashboard') ?>" class="gf-nav-link <?= is_active_route('dashboard', $currentUri) ?>">
                     <i class="bi bi-grid-fill"></i>
@@ -143,6 +160,16 @@ function is_active_route(string $keyword, string $uri): string {
                     <i class="bi bi-people-fill"></i>
                     <span>Members</span>
                 </a>
+            </li>
+            <li>
+                <a href="<?= url('attendance') ?>" class="gf-nav-link <?= is_active_route('attendance', $currentUri) ?>">
+                    <i class="bi bi-person-check-fill"></i>
+                    <span>Attendance</span>
+                </a>
+            </li>
+
+            <li class="mt-3 mb-1 px-3">
+                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Membership &amp; Billing</span>
             </li>
             <li>
                 <a href="<?= url('plans') ?>" class="gf-nav-link <?= is_active_route('plans', $currentUri) ?>">
@@ -163,38 +190,44 @@ function is_active_route(string $keyword, string $uri): string {
                 </a>
             </li>
             <li>
+                <a href="<?= url('payment-requests') ?>" class="gf-nav-link d-flex align-items-center justify-content-between <?= is_active_route('payment-requests', $currentUri) ?>">
+                    <span class="d-flex align-items-center gap-2"><i class="bi bi-credit-card-2-front-fill"></i><span>Payment Requests</span></span>
+                    <?php if ($pendingReqCount > 0): ?>
+                        <span class="badge rounded-pill bg-warning text-dark"><?= $pendingReqCount ?></span>
+                    <?php endif; ?>
+                </a>
+            </li>
+
+            <li class="mt-3 mb-1 px-3">
+                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Training</span>
+            </li>
+            <li>
+                <a href="<?= url('trainers') ?>" class="gf-nav-link <?= is_active_route('trainers', $currentUri) ?>">
+                    <i class="bi bi-award-fill"></i>
+                    <span>Trainers</span>
+                </a>
+            </li>
+
+            <li class="mt-3 mb-1 px-3">
+                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Management</span>
+            </li>
+            <li>
                 <a href="<?= url('reports') ?>" class="gf-nav-link <?= is_active_route('reports', $currentUri) ?>">
                     <i class="bi bi-bar-chart-line-fill"></i>
                     <span>Reports</span>
                 </a>
             </li>
-            <li>
-                <a href="<?= url('imports') ?>" class="gf-nav-link <?= is_active_route('imports', $currentUri) ?>">
-                    <i class="bi bi-cloud-arrow-up-fill"></i>
-                    <span>Import / Export</span>
-                </a>
-            </li>
-
             <?php if ($role === 'owner' || $isSupportMode): ?>
-                <li class="mt-3 mb-1 px-3">
-                    <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Management</span>
-                </li>
-                <li>
-                    <a href="<?= url('trainers') ?>" class="gf-nav-link <?= is_active_route('trainers', $currentUri) ?>">
-                        <i class="bi bi-award-fill"></i>
-                        <span>Trainer Hub</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="<?= url('payment-requests') ?>" class="gf-nav-link <?= is_active_route('payment-requests', $currentUri) ?>">
-                        <i class="bi bi-credit-card-2-front-fill"></i>
-                        <span>Payment Requests</span>
-                    </a>
-                </li>
                 <li>
                     <a href="<?= url('staff') ?>" class="gf-nav-link <?= is_active_route('staff', $currentUri) ?>">
                         <i class="bi bi-person-badge"></i>
-                        <span>Staff Access</span>
+                        <span>Staff</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= url('imports') ?>" class="gf-nav-link <?= is_active_route('imports', $currentUri) ?>">
+                        <i class="bi bi-cloud-arrow-up-fill"></i>
+                        <span>Import / Export</span>
                     </a>
                 </li>
                 <li>

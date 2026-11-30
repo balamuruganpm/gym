@@ -52,7 +52,7 @@
         </div>
     <?php else: ?>
         <!-- KPI Metric Summary Cards -->
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4" id="membership-section">
             <div class="col-12 col-sm-6 col-xl-3">
                 <div class="card border rounded-4 p-3 h-100 shadow-sm bg-white">
                     <div class="d-flex align-items-center justify-content-between mb-2">
@@ -158,7 +158,7 @@
                 </div>
 
                 <!-- Upcoming Sessions Schedule -->
-                <div class="card border rounded-4 p-4 shadow-sm bg-white mb-4">
+                <div class="card border rounded-4 p-4 shadow-sm bg-white mb-4" id="schedule-section">
                     <div class="d-flex align-items-center justify-content-between mb-3">
                         <h5 class="fw-bold text-slate-900 mb-0">Upcoming Training Sessions</h5>
                         <span class="badge rounded-pill bg-light text-dark border px-2 py-1 small">Schedule</span>
@@ -231,7 +231,7 @@
             <!-- Right Column: Offline Payment Requests & Official Payments -->
             <div class="col-12 col-xl-7">
                 <!-- Offline Payment Requests Tracker -->
-                <div class="card border rounded-4 shadow-sm bg-white mb-4 overflow-hidden">
+                <div class="card border rounded-4 shadow-sm bg-white mb-4 overflow-hidden" id="payment-requests-section">
                     <div class="card-header bg-white border-bottom p-3 d-flex align-items-center justify-content-between">
                         <div>
                             <h5 class="fw-bold text-slate-900 mb-0">Offline Payment Requests</h5>
@@ -322,7 +322,7 @@
                 </div>
 
                 <!-- Verified Official Payments & Receipts -->
-                <div class="card border rounded-4 shadow-sm bg-white overflow-hidden">
+                <div class="card border rounded-4 shadow-sm bg-white overflow-hidden" id="payments-section">
                     <div class="card-header bg-white border-bottom p-3 d-flex align-items-center justify-content-between">
                         <div>
                             <h5 class="fw-bold text-slate-900 mb-0">Official Receipts & Payments</h5>

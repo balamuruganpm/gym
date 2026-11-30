@@ -14,6 +14,7 @@
         <div class="gf-card p-4">
             <form action="<?= url('payments') ?>" method="POST" novalidate id="paymentForm">
                 <?= csrf_field() ?>
+                <input type="hidden" name="idempotency_key" value="<?= e(bin2hex(random_bytes(16))) ?>">
 
                 <!-- Member Selection -->
                 <div class="mb-3">

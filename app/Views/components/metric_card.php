@@ -1,38 +1,39 @@
 <?php
 /**
- * Metric Card Component
- * Props:
- * - title: string
- * - value: string|number
- * - subtext: string
- * - icon: string (e.g. 'bi-people')
- * - color: string ('blue', 'green', 'amber', 'rose', 'purple')
- * - trend: ?string (e.g. '+12%')
- * - trend_direction: ?string ('up', 'down')
+ * Reusable Compact Metric Card (Phase 18 Design System)
+ * Supports both ('title','color') and ('label','tone') props.
  */
-$title = $title ?? 'Metric';
-$value = $value ?? '0';
-$subtext = $subtext ?? '';
-$icon = $icon ?? 'bi-bar-chart';
-$color = $color ?? 'blue';
-$trend = $trend ?? null;
-$trendDir = $trend_direction ?? 'up';
+$heading = $title ?? $label ?? '';
+$colorKey = strtolower((string) ($tone ?? $color ?? 'primary'));
+$toneClass = match ($colorKey) {
+    'green', 'success' => 'text-success bg-success-subtle',
+    'amber', 'warning' => 'text-warning bg-warning-subtle',
+    'rose', 'red', 'danger' => 'text-danger bg-danger-subtle',
+    default => 'text-primary bg-primary-subtle',
+};
 ?>
-<div class="gf-metric-card">
-    <div class="gf-metric-header">
-        <div class="gf-metric-icon <?= e($color) ?>">
-            <i class="bi <?= e($icon) ?>"></i>
+<div class="gf-card p-3 h-100">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+        <div class="min-w-0">
+            <div class="text-muted fw-semibold text-uppercase" style="font-size: 11px; letter-spacing: 0.04em;">
+                <?= e((string) $heading) ?>
+            </div>
+            <div class="fw-bold mt-1 text-truncate" style="font-size: 1.5rem; color: var(--gf-text-dark); line-height: 1.2;">
+                <?= e((string) ($value ?? '0')) ?>
+            </div>
+            <?php if (!empty($subtext)): ?>
+                <div class="text-muted mt-1" style="font-size: 12px;">
+                    <?= e((string) $subtext) ?>
+                </div>
+            <?php endif; ?>
         </div>
-        <?php if ($trend): ?>
-            <span class="gf-badge <?= $trendDir === 'up' ? 'active' : 'expired' ?>">
-                <i class="bi <?= $trendDir === 'up' ? 'bi-arrow-up-short' : 'bi-arrow-down-short' ?>"></i>
-                <?= e($trend) ?>
-            </span>
+        <?php if (!empty($icon)): ?>
+            <div class="rounded-3 d-flex align-items-center justify-content-center <?= $toneClass ?>" style="width: 36px; height: 36px; flex-shrink: 0;">
+                <i class="bi <?= e((string) $icon) ?>"></i>
+            </div>
         <?php endif; ?>
     </div>
-    <div class="gf-metric-title"><?= e($title) ?></div>
-    <div class="gf-metric-value"><?= e($value) ?></div>
-    <?php if ($subtext): ?>
-        <div class="gf-metric-subtext"><?= e($subtext) ?></div>
+    <?php if (!empty($href)): ?>
+        <a href="<?= e((string) $href) ?>" class="stretched-link" aria-label="<?= e((string) $heading) ?>"></a>
     <?php endif; ?>
 </div>

@@ -2,14 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * GymFlow — Front Controller Bootstrap
- */
-
-// 1. Error reporting based on environment
-ini_set('display_errors', '1');
-error_reporting(E_ALL);
-
 // 2. Autoloader
 $baseDir = dirname(__DIR__);
 require_once $baseDir . '/vendor/autoload.php';

@@ -8,14 +8,11 @@ declare(strict_types=1);
  * Double-Approval Prevention, Balance Invariants, and Payment Reversals.
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 
 use App\Services\BillingService;
-use App\Services\Config;
 use App\Services\Database;
 use App\Services\PaymentRequestService;
-
-Config::load(__DIR__ . '/..');
 
 echo "=======================================================\n";
 echo " GymFlow — Phase D Verification Test Suite\n";

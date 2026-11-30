@@ -129,11 +129,12 @@ class PaymentController extends Controller
             $paymentId = BillingService::recordPayment($gymId, $userId, [
                 'member_id' => (int) $_POST['member_id'],
                 'membership_id' => (int) $_POST['membership_id'],
-                'amount' => (float) $_POST['amount'],
+                'amount' => trim((string) $_POST['amount']),
                 'payment_method' => $_POST['payment_method'],
                 'payment_date' => $_POST['payment_date'] ?? date('Y-m-d'),
                 'receipt_number' => $_POST['receipt_number'] ?? null,
                 'reference_number' => $_POST['reference_number'] ?? null,
+                'idempotency_key' => $_POST['idempotency_key'] ?? null,
                 'notes' => $_POST['notes'] ?? null,
             ]);
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Services\Database;
+use App\Services\Policy;
 use App\Services\Session;
 use App\Services\TenantContext;
 use App\Validators\Validator;
@@ -16,7 +17,7 @@ class SettingsController extends Controller
         $gymId = TenantContext::getGymId();
         $userRole = (string) (Session::get('user.role') ?? Session::get('user_role') ?? '');
 
-        if ($userRole !== 'owner') {
+        if (!Policy::allows($userRole, 'settings.manage')) {
             $this->redirect('dashboard', ['error' => 'Only the gym owner can access gym profile settings.']);
         }
 
@@ -33,7 +34,7 @@ class SettingsController extends Controller
         $gymId = TenantContext::getGymId();
         $userRole = (string) (Session::get('user.role') ?? Session::get('user_role') ?? '');
 
-        if ($userRole !== 'owner') {
+        if (!Policy::allows($userRole, 'settings.manage')) {
             $this->back(['error' => 'Only the gym owner can update gym profile settings.']);
         }
 

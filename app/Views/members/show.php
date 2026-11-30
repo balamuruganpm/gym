@@ -281,7 +281,7 @@ $whatsappUrl = "https://wa.me/{$cleanPhone}?text={$whatsappMsg}";
             <div class="text-center pb-3 border-bottom mb-3">
                 <div class="rounded-circle overflow-hidden d-inline-flex align-items-center justify-content-center bg-light border mb-2" style="width: 80px; height: 80px;">
                     <?php if (!empty($member['photo_path'])): ?>
-                        <img src="<?= asset($member['photo_path']) ?>" alt="Avatar" class="w-100 h-100 object-fit-cover">
+                        <img src="<?= url("members/{$member['id']}/photo") ?>" alt="Avatar" class="w-100 h-100 object-fit-cover">
                     <?php else: ?>
                         <span class="fw-bold text-primary fs-3"><?= e($initials) ?></span>
                     <?php endif; ?>

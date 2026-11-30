@@ -1,29 +1,15 @@
 <?php
 /**
- * Status Badge Component
- * Props:
- * - status: 'active' | 'expiring' | 'expired' | 'paid' | 'voided' | 'pending'
- * - label: ?string
+ * Reusable Status Pill Badge
+ * Expected: $status (string), $label (optional override)
  */
-$status = strtolower($status ?? 'active');
-$class = match ($status) {
-    'active', 'paid' => 'active',
-    'expiring', 'expiring_soon', 'pending' => 'expiring',
-    'expired', 'voided', 'cancelled' => 'expired',
-    default => 'neutral',
-};
-
-$label = $label ?? match ($status) {
-    'active' => 'Active',
-    'expiring', 'expiring_soon' => 'Expiring Soon',
-    'expired' => 'Expired',
-    'paid' => 'Paid',
-    'voided' => 'Voided',
-    'pending' => 'Pending',
-    default => ucfirst($status),
+$st = strtolower(trim((string) ($status ?? 'active')));
+$text = $label ?? ucwords(str_replace('_', ' ', $st));
+$cls = match ($st) {
+    'active', 'paid', 'approved', 'completed' => 'gf-badge-success',
+    'expiring', 'expiring_soon', 'pending', 'scheduled' => 'gf-badge-warning',
+    'expired', 'voided', 'rejected', 'locked', 'cancelled', 'no_show' => 'gf-badge-danger',
+    default => 'gf-badge-muted',
 };
 ?>
-<span class="gf-badge <?= $class ?>">
-    <span class="rounded-circle" style="width: 6px; height: 6px; background-color: currentColor;"></span>
-    <?= e($label) ?>
-</span>
+<span class="gf-badge <?= $cls ?>"><?= e((string) $text) ?></span>

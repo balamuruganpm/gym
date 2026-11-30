@@ -262,3 +262,144 @@ CREATE TABLE IF NOT EXISTS `gym_settings` (
     CONSTRAINT `fk_settings_gym` FOREIGN KEY (`gym_id`) REFERENCES `gyms` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
+
+---
+
+## 3. Four-Role Product Architecture Additions (Phases B, C & D)
+
+### 3.1 Extended Columns & Role Enums
+- **`users.is_supreme_leader`**: `TINYINT(1) NOT NULL DEFAULT 0` designating platform administrator.
+- **`gym_users.role`**: Extended to `ENUM('owner', 'staff', 'trainer', 'member') NOT NULL DEFAULT 'staff'`.
+- **`members.user_id`**: `INT UNSIGNED NULL` with `UNIQUE KEY uk_member_user` linking a member profile to a portal user account.
+
+### 3.2 `trainer_member_assignments`
+Maps members to assigned trainers.
+```sql
+CREATE TABLE IF NOT EXISTS `trainer_member_assignments` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `gym_id` INT UNSIGNED NOT NULL,
+    `trainer_user_id` INT UNSIGNED NOT NULL,
+    `member_id` INT UNSIGNED NOT NULL,
+    `status` ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+    `assigned_by_user_id` INT UNSIGNED NOT NULL,
+    `notes` TEXT NULL,
+    `assigned_at` DATETIME NOT NULL,
+    `ended_at` DATETIME NULL,
+    `created_at` DATETIME NOT NULL,
+    `updated_at` DATETIME NULL,
+    INDEX `idx_tma_gym` (`gym_id`),
+    INDEX `idx_tma_trainer` (`trainer_user_id`),
+    INDEX `idx_tma_member` (`member_id`),
+    INDEX `idx_tma_status` (`status`),
+    CONSTRAINT `fk_tma_gym` FOREIGN KEY (`gym_id`) REFERENCES `gyms` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_tma_trainer` FOREIGN KEY (`trainer_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_tma_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_tma_assigned_by` FOREIGN KEY (`assigned_by_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+### 3.3 `trainer_availabilities`
+Trainer working hours and appointment slots.
+```sql
+CREATE TABLE IF NOT EXISTS `trainer_availabilities` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `gym_id` INT UNSIGNED NOT NULL,
+    `trainer_user_id` INT UNSIGNED NOT NULL,
+    `type` ENUM('recurring', 'exception', 'unavailable') NOT NULL DEFAULT 'recurring',
+    `day_of_week` TINYINT UNSIGNED NULL,
+    `specific_date` DATE NULL,
+    `start_time` TIME NOT NULL,
+    `end_time` TIME NOT NULL,
+    `is_available` TINYINT(1) NOT NULL DEFAULT 1,
+    `slot_duration_minutes` INT UNSIGNED NOT NULL DEFAULT 60,
+    `notes` VARCHAR(255) NULL,
+    `created_at` DATETIME NOT NULL,
+    `updated_at` DATETIME NULL,
+    INDEX `idx_ta_gym` (`gym_id`),
+    INDEX `idx_ta_trainer` (`trainer_user_id`),
+    CONSTRAINT `fk_ta_gym` FOREIGN KEY (`gym_id`) REFERENCES `gyms` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_ta_trainer` FOREIGN KEY (`trainer_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+### 3.4 `training_sessions`
+Scheduled coaching sessions between trainer and member.
+```sql
+CREATE TABLE IF NOT EXISTS `training_sessions` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `gym_id` INT UNSIGNED NOT NULL,
+    `trainer_user_id` INT UNSIGNED NOT NULL,
+    `member_id` INT UNSIGNED NOT NULL,
+    `session_date` DATE NOT NULL,
+    `start_time` TIME NOT NULL,
+    `end_time` TIME NOT NULL,
+    `status` ENUM('scheduled', 'completed', 'cancelled', 'no_show') NOT NULL DEFAULT 'scheduled',
+    `session_notes` TEXT NULL,
+    `created_by_user_id` INT UNSIGNED NOT NULL,
+    `created_at` DATETIME NOT NULL,
+    `updated_at` DATETIME NULL,
+    INDEX `idx_ts_gym` (`gym_id`),
+    INDEX `idx_ts_trainer` (`trainer_user_id`),
+    INDEX `idx_ts_member` (`member_id`),
+    INDEX `idx_ts_date` (`session_date`),
+    CONSTRAINT `fk_ts_gym` FOREIGN KEY (`gym_id`) REFERENCES `gyms` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_ts_trainer` FOREIGN KEY (`trainer_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_ts_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+### 3.5 `training_progress_records`
+Workout tracking, body measurements, and trainer feedback.
+```sql
+CREATE TABLE IF NOT EXISTS `training_progress_records` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `gym_id` INT UNSIGNED NOT NULL,
+    `trainer_user_id` INT UNSIGNED NOT NULL,
+    `member_id` INT UNSIGNED NOT NULL,
+    `recorded_date` DATE NOT NULL,
+    `weight_kg` DECIMAL(5,2) NULL,
+    `body_fat_pct` DECIMAL(4,2) NULL,
+    `workout_summary` TEXT NOT NULL,
+    `trainer_feedback` TEXT NULL,
+    `created_at` DATETIME NOT NULL,
+    `updated_at` DATETIME NULL,
+    INDEX `idx_tpr_gym` (`gym_id`),
+    INDEX `idx_tpr_trainer` (`trainer_user_id`),
+    INDEX `idx_tpr_member` (`member_id`),
+    CONSTRAINT `fk_tpr_gym` FOREIGN KEY (`gym_id`) REFERENCES `gyms` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_tpr_trainer` FOREIGN KEY (`trainer_user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_tpr_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+### 3.6 `member_payment_requests`
+Offline payments submitted by members for owner verification.
+```sql
+CREATE TABLE IF NOT EXISTS `member_payment_requests` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `gym_id` INT UNSIGNED NOT NULL,
+    `member_id` INT UNSIGNED NOT NULL,
+    `membership_id` INT UNSIGNED NOT NULL,
+    `amount` DECIMAL(12, 2) NOT NULL,
+    `payment_method` ENUM('cash', 'upi', 'bank_transfer', 'other') NOT NULL DEFAULT 'upi',
+    `payment_date` DATE NOT NULL,
+    `reference_number` VARCHAR(100) NULL,
+    `notes` TEXT NULL,
+    `status` ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+    `reviewed_by_user_id` INT UNSIGNED NULL,
+    `reviewed_at` DATETIME NULL,
+    `rejection_reason` VARCHAR(255) NULL,
+    `payment_id` INT UNSIGNED NULL,
+    `created_at` DATETIME NOT NULL,
+    `updated_at` DATETIME NULL,
+    INDEX `idx_mpr_gym_status` (`gym_id`, `status`),
+    INDEX `idx_mpr_member` (`member_id`),
+    INDEX `idx_mpr_membership` (`membership_id`),
+    INDEX `idx_mpr_payment` (`payment_id`),
+    CONSTRAINT `fk_mpr_gym` FOREIGN KEY (`gym_id`) REFERENCES `gyms` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_mpr_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_mpr_membership` FOREIGN KEY (`membership_id`) REFERENCES `memberships` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_mpr_reviewer` FOREIGN KEY (`reviewed_by_user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+    CONSTRAINT `fk_mpr_payment` FOREIGN KEY (`payment_id`) REFERENCES `payments` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```

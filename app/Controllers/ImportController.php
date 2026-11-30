@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Models\Member;
 use App\Services\Database;
+use App\Services\Policy;
 use App\Services\Session;
 use App\Services\TenantContext;
 
@@ -14,7 +15,7 @@ class ImportController extends Controller
     public function index(): string
     {
         $userRole = (string) (Session::get('user.role') ?? Session::get('user_role') ?? '');
-        if ($userRole !== 'owner') {
+        if (!Policy::allows($userRole, 'imports.manage')) {
             $this->redirect('dashboard', ['error' => 'Only the gym owner can access member import tools.']);
         }
 

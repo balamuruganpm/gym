@@ -108,7 +108,7 @@ $currency = current_gym()['currency_symbol'] ?? '₹';
                             <td class="ps-4">
                                 <div class="d-flex align-items-center gap-3">
                                     <?php if (!empty($m['photo_path'])): ?>
-                                        <img src="<?= url($m['photo_path']) ?>" alt="<?= e($m['first_name']) ?>" 
+                                        <img src="<?= url("members/{$m['id']}/photo") ?>" alt="<?= e($m['first_name']) ?>" 
                                              class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
                                     <?php else: ?>
                                         <div class="gf-user-avatar" style="width: 38px; height: 38px; font-size: 14px;">

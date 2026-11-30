@@ -115,7 +115,7 @@ class MemberPortalController extends Controller
                     INNER JOIN `users` u ON u.id = tpr.trainer_user_id
                     LEFT JOIN `training_sessions` ts ON ts.id = tpr.session_id
                     WHERE tpr.member_id = :member_id AND tpr.gym_id = :gym_id
-                    ORDER BY tpr.recorded_date DESC, tpr.id DESC
+                    ORDER BY tpr.record_date DESC, tpr.id DESC
                     LIMIT 10
                 ", [':member_id' => $memberId, ':gym_id' => $gymId]);
             } catch (\Throwable $e) {

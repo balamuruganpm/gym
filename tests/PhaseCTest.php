@@ -17,16 +17,13 @@ declare(strict_types=1);
  */
 
 $baseDir = dirname(__DIR__);
-require_once $baseDir . '/vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 
-use App\Services\Config;
 use App\Services\Database;
 use App\Services\Session;
 use App\Services\TrainerService;
 use App\Controllers\TrainerController;
 use App\Controllers\TrainerAssignmentController;
-
-Config::load($baseDir);
 
 $total = 0;
 $passed = 0;

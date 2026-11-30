@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Services\Router;
 use App\Controllers\AuthController;
+use App\Controllers\AttendanceController;
 use App\Controllers\DashboardController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\GuestMiddleware;
@@ -88,6 +89,22 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware('train
 // ==========================================
 Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware('member')]], function () {
     Router::get('/portal/dashboard', [MemberPortalController::class, 'dashboard']);
+    Router::get('/portal/membership', function () {
+        header('Location: ' . url('portal/dashboard#membership-section'));
+        exit;
+    });
+    Router::get('/portal/payments', function () {
+        header('Location: ' . url('portal/dashboard#payments-section'));
+        exit;
+    });
+    Router::get('/portal/schedule', function () {
+        header('Location: ' . url('portal/dashboard#schedule-section'));
+        exit;
+    });
+    Router::get('/portal/payment-request', function () {
+        header('Location: ' . url('portal/dashboard#payment-requests-section'));
+        exit;
+    });
     Router::post('/portal/payments/request', [MemberPortalController::class, 'submitPaymentRequest']);
     Router::get('/portal/receipts/{id}', [MemberPortalController::class, 'receipt']);
     Router::post('/portal/profile', [MemberPortalController::class, 'updateProfile']);
@@ -100,6 +117,10 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware(['owne
     // Command Center
     Router::get('/dashboard', [DashboardController::class, 'index']);
 
+    // Attendance & Daily Closing (Phase 13)
+    Router::get('/attendance', [AttendanceController::class, 'index']);
+    Router::post('/attendance/check-in', [AttendanceController::class, 'checkIn']);
+
     // Trainer Assignments & Roster (Phase C)
     Router::get('/trainers', [TrainerAssignmentController::class, 'index']);
     Router::post('/trainers/assign', [TrainerAssignmentController::class, 'assign']);
@@ -110,6 +131,7 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware(['owne
     Router::get('/members/create', [MemberController::class, 'create']);
     Router::post('/members', [MemberController::class, 'store']);
     Router::get('/members/{id}', [MemberController::class, 'show']);
+    Router::get('/members/{id}/photo', [MemberController::class, 'photo']);
     Router::get('/members/{id}/edit', [MemberController::class, 'edit']);
     Router::post('/members/{id}', [MemberController::class, 'update']);
     Router::post('/members/{id}/archive', [MemberController::class, 'archive']);
@@ -153,6 +175,7 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware(['owne
     Router::get('/staff', [StaffController::class, 'index']);
     Router::post('/staff', [StaffController::class, 'store']);
     Router::post('/staff/{id}/toggle', [StaffController::class, 'toggle']);
+    Router::post('/staff/{id}/unlock', [StaffController::class, 'unlock']);
 
     // Security Audit Trail (Phase 6)
     Router::get('/audit-logs', [AuditLogController::class, 'index']);

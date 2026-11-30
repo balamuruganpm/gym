@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Services\BillingService;
+use App\Services\Policy;
 use App\Services\Session;
 use App\Services\TenantContext;
 
 class PaymentReversalController extends Controller
 {
     /**
-     * Reversal/Void endpoint strictly restricted to gym owner and manager roles.
+     * Reversal/Void endpoint strictly restricted to gym owners.
      */
     public function void(string $id): void
     {
@@ -19,8 +20,8 @@ class PaymentReversalController extends Controller
         $userId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
         $userRole = (string) (Session::get('user.role') ?? Session::get('user_role') ?? '');
 
-        if (!in_array($userRole, ['owner', 'manager'], true)) {
-            $this->back(['error' => 'Unauthorized. Only Gym Owners and Managers can void payment receipts.']);
+        if (!Policy::allows($userRole, 'payments.reverse')) {
+            $this->back(['error' => 'Unauthorized. Only Gym Owners can void payment receipts.']);
         }
 
         $paymentId = (int) $id;

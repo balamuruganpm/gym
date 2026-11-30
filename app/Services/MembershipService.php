@@ -10,21 +10,39 @@ use App\Models\Member;
 class MembershipService
 {
     /**
-     * Calculate expiry date from start date and duration.
+     * Calculate expiry date from start date and duration using calendar-safe month arithmetic.
+     * Prevents month-end overflow (e.g. Jan 31 + 1 month => Feb 28/29 instead of Mar 3).
      */
     public static function calculateExpiry(string $startDate, int $durationValue, string $durationType): string
     {
-        $time = strtotime($startDate);
-        if ($durationType === 'months') {
-            return date('Y-m-d', strtotime("+{$durationValue} months", $time));
+        $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $startDate);
+        if (!$start) {
+            throw new \InvalidArgumentException("Invalid start date format: {$startDate}");
         }
-        return date('Y-m-d', strtotime("+{$durationValue} days", $time));
+
+        if ($durationType === 'months') {
+            $year = (int) $start->format('Y');
+            $month = (int) $start->format('n');
+            $day = (int) $start->format('j');
+
+            $totalMonths = ($year * 12) + ($month - 1) + $durationValue;
+            $targetYear = intdiv($totalMonths, 12);
+            $targetMonth = ($totalMonths % 12) + 1;
+
+            $firstOfTarget = new \DateTimeImmutable(sprintf('%04d-%02d-01', $targetYear, $targetMonth));
+            $lastDayOfTarget = (int) $firstOfTarget->format('t');
+            $clampedDay = min($day, $lastDayOfTarget);
+
+            return sprintf('%04d-%02d-%02d', $targetYear, $targetMonth, $clampedDay);
+        }
+
+        return $start->modify("+{$durationValue} days")->format('Y-m-d');
     }
 
     /**
      * Assign a plan to a member.
      */
-    public static function assignPlan(int $gymId, int $memberId, int $planId, string $startDate, float $discount = 0.0): int
+    public static function assignPlan(int $gymId, int $memberId, int $planId, string $startDate, float|string $discount = 0.0): int
     {
         $plan = MembershipPlan::find($planId, $gymId);
         if (!$plan) {
@@ -32,9 +50,13 @@ class MembershipService
         }
 
         $expiryDate = self::calculateExpiry($startDate, (int) $plan['duration_value'], $plan['duration_type']);
-        $originalPrice = (float) $plan['price'];
-        $discountAmount = max(0.0, $discount);
-        $agreedPrice = max(0.0, $originalPrice - $discountAmount);
+        $originalCents = Money::toCents((string) $plan['price']);
+        $discountCents = Money::maxZero(Money::toCents($discount));
+        $agreedCents = Money::maxZero($originalCents - $discountCents);
+
+        $originalPrice = Money::fromCents($originalCents);
+        $discountAmount = Money::fromCents($discountCents);
+        $agreedPrice = Money::fromCents($agreedCents);
 
         return Database::transaction(function (\PDO $pdo) use ($gymId, $memberId, $plan, $startDate, $expiryDate, $originalPrice, $discountAmount, $agreedPrice) {
             $stmt = $pdo->prepare("

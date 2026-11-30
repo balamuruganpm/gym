@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Services\Database;
 use App\Services\MembershipService;
+use App\Services\Money;
 use App\Services\TenantContext;
 
 class DashboardController extends Controller
@@ -21,44 +22,66 @@ class DashboardController extends Controller
         ", [':gym_id' => $gymId])->fetchColumn();
 
         $activeMembers = (int) Database::query("
-            SELECT COUNT(DISTINCT member_id) FROM `memberships` 
-            WHERE `gym_id` = :gym_id AND `status` = 'active' AND CURRENT_DATE() BETWEEN `start_date` AND `expiry_date`
+            SELECT COUNT(DISTINCT m.member_id) FROM `memberships` m
+            INNER JOIN `members` mem ON mem.id = m.member_id
+            WHERE m.gym_id = :gym_id AND mem.is_archived = 0
+              AND m.status = 'active' AND CURRENT_DATE() BETWEEN m.start_date AND m.expiry_date
         ", [':gym_id' => $gymId])->fetchColumn();
 
         $expiringSoon = (int) Database::query("
-            SELECT COUNT(DISTINCT member_id) FROM `memberships` 
-            WHERE `gym_id` = :gym_id AND `status` = 'active' 
-              AND `expiry_date` BETWEEN CURRENT_DATE() AND DATE_ADD(CURRENT_DATE(), INTERVAL 7 DAY)
+            SELECT COUNT(DISTINCT m.member_id) FROM `memberships` m
+            INNER JOIN `members` mem ON mem.id = m.member_id
+            WHERE m.gym_id = :gym_id AND mem.is_archived = 0
+              AND m.status = 'active'
+              AND m.expiry_date BETWEEN CURRENT_DATE() AND DATE_ADD(CURRENT_DATE(), INTERVAL 7 DAY)
         ", [':gym_id' => $gymId])->fetchColumn();
 
+        // Expired members: non-archived members whose latest non-cancelled membership expired before today
         $expiredMembers = (int) Database::query("
-            SELECT COUNT(DISTINCT member_id) FROM `memberships` 
-            WHERE `gym_id` = :gym_id AND `expiry_date` < CURRENT_DATE()
-        ", [':gym_id' => $gymId])->fetchColumn();
+            SELECT COUNT(*) FROM `members` mem
+            INNER JOIN (
+                SELECT m1.member_id, m1.expiry_date
+                FROM `memberships` m1
+                INNER JOIN (
+                    SELECT member_id, MAX(id) AS max_id
+                    FROM `memberships`
+                    WHERE `gym_id` = :g1 AND `status` != 'cancelled'
+                    GROUP BY member_id
+                ) m2 ON m1.id = m2.max_id
+            ) latest ON latest.member_id = mem.id
+            WHERE mem.gym_id = :g2 AND mem.is_archived = 0 AND latest.expiry_date < CURRENT_DATE()
+        ", [':g1' => $gymId, ':g2' => $gymId])->fetchColumn();
 
-        $todayCollections = (float) (Database::query("
-            SELECT COALESCE(SUM(amount), 0) FROM `payments` 
+        $todayCollections = Money::toFloat(Money::toCents((string) (Database::query("
+            SELECT COALESCE(SUM(amount), '0.00') FROM `payments` 
             WHERE `gym_id` = :gym_id AND `payment_date` = CURRENT_DATE() AND `status` = 'paid'
-        ", [':gym_id' => $gymId])->fetchColumn() ?: 0);
+        ", [':gym_id' => $gymId])->fetchColumn() ?: '0.00')));
 
-        $monthCollections = (float) (Database::query("
-            SELECT COALESCE(SUM(amount), 0) FROM `payments` 
+        $monthCollections = Money::toFloat(Money::toCents((string) (Database::query("
+            SELECT COALESCE(SUM(amount), '0.00') FROM `payments` 
             WHERE `gym_id` = :gym_id 
               AND MONTH(`payment_date`) = MONTH(CURRENT_DATE()) 
               AND YEAR(`payment_date`) = YEAR(CURRENT_DATE())
               AND `status` = 'paid'
-        ", [':gym_id' => $gymId])->fetchColumn() ?: 0);
+        ", [':gym_id' => $gymId])->fetchColumn() ?: '0.00')));
 
-        $outstandingDues = (float) (Database::query("
-            SELECT GREATEST(0, COALESCE(SUM(m.agreed_price), 0) - COALESCE(SUM(p.paid_amount), 0))
+        // Historical unpaid non-cancelled memberships remain collectible
+        $duesRow = Database::fetchOne("
+            SELECT
+                COALESCE(SUM(m.agreed_price), '0.00') AS total_agreed,
+                COALESCE(SUM(p.paid_amount), '0.00') AS total_paid
             FROM `memberships` m
             LEFT JOIN (
                 SELECT membership_id, SUM(amount) as paid_amount
                 FROM `payments` WHERE `status` = 'paid' AND `gym_id` = :g1
                 GROUP BY membership_id
             ) p ON p.membership_id = m.id
-            WHERE m.gym_id = :g2
-        ", [':g1' => $gymId, ':g2' => $gymId])->fetchColumn() ?: 0);
+            WHERE m.gym_id = :g2 AND m.status != 'cancelled'
+        ", [':g1' => $gymId, ':g2' => $gymId]);
+        $outstandingDues = Money::toFloat(Money::maxZero(
+            Money::toCents((string) ($duesRow['total_agreed'] ?? '0.00'))
+            - Money::toCents((string) ($duesRow['total_paid'] ?? '0.00'))
+        ));
 
         // 2. Recent Payments (Latest 6)
         $recentPayments = Database::fetchAll("
@@ -94,11 +117,12 @@ class DashboardController extends Controller
         // 4. Monthly Revenue Trend (Last 6 Months) for Chart.js
         $trendLabels = [];
         $trendData = [];
+        $firstOfMonth = new \DateTimeImmutable('first day of this month');
         for ($i = 5; $i >= 0; $i--) {
-            $monthTime = strtotime("-{$i} months");
-            $monthNum = (int) date('m', $monthTime);
-            $yearNum = (int) date('Y', $monthTime);
-            $label = date('M Y', $monthTime);
+            $monthDate = $firstOfMonth->modify("-{$i} months");
+            $monthNum = (int) $monthDate->format('m');
+            $yearNum = (int) $monthDate->format('Y');
+            $label = $monthDate->format('M Y');
 
             $sum = (float) Database::query("
                 SELECT COALESCE(SUM(amount), 0) FROM `payments`

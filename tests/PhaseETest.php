@@ -8,16 +8,13 @@ declare(strict_types=1);
  * Audited Support Context, Protected Owner Toggle, and End-to-End 4-Role Route Isolation.
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 
 use App\Controllers\AuthController;
 use App\Middleware\RoleMiddleware;
-use App\Services\Config;
 use App\Services\Database;
 use App\Services\Logger;
 use App\Services\Session;
-
-Config::load(__DIR__ . '/..');
 
 echo "=======================================================\n";
 echo " GymFlow — Phase E Verification Test Suite\n";
@@ -45,7 +42,7 @@ echo "1. Testing SupremeLeader Console & Diagnostics...\n";
 
 // Verify DB connectivity and version
 $dbVersion = Database::fetchOne("SELECT VERSION() as v")['v'] ?? null;
-assertTest(!empty($dbVersion), "Database connectivity to `gym-premium` active (Version: {$dbVersion})");
+assertTest(!empty($dbVersion), "Database connectivity to `gym-premium-test` active (Version: {$dbVersion})");
 
 // Verify PHP version
 assertTest(version_compare(PHP_VERSION, '8.2.0', '>='), "PHP Version is compatible (Current: " . PHP_VERSION . ")");

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Services\Logger;
 use App\Services\Session;
 
 class RoleMiddleware implements MiddlewareInterface
@@ -30,9 +31,21 @@ class RoleMiddleware implements MiddlewareInterface
             return false;
         }
 
-        // SupremeLeader in system routes or in audited support mode
+        // SupremeLeader in system routes or in read-only audited support mode
         if ($isSupreme) {
-            if (in_array('supreme_leader', $this->allowedRoles, true) || Session::get('support_mode') === true) {
+            if (in_array('supreme_leader', $this->allowedRoles, true)) {
+                return true;
+            }
+            if (Session::get('support_mode') === true) {
+                $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+                if (!in_array($method, ['GET', 'HEAD'], true)) {
+                    Logger::security('Blocked mutating request during read-only Support Mode', [
+                        'user_id' => $user['id'] ?? null,
+                        'method' => $method,
+                        'uri' => $_SERVER['REQUEST_URI'] ?? '',
+                    ]);
+                    return false;
+                }
                 return true;
             }
         }

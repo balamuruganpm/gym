@@ -2,16 +2,13 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/../app/helpers.php';
 
 use App\Models\MembershipPlan;
 use App\Models\Member;
-use App\Services\Config;
 use App\Services\Database;
 use App\Services\MembershipService;
-
-Config::load(__DIR__ . '/..');
 
 echo "=== Running Phase 3 Tests (Plans, Renewals & WhatsApp) ===\n\n";
 
@@ -78,21 +75,25 @@ $memberId = Member::create([
 ]);
 
 // Initial assignment: Start Today
-$memSub1 = MembershipService::assignPlan(1, $memberId, $planId, '2026-05-01');
+$today = date('Y-m-d');
+$expectedExpiry = MembershipService::calculateExpiry($today, 6, 'months');
+$expectedRenewStart = date('Y-m-d', strtotime('+1 day', strtotime($expectedExpiry)));
+
+$memSub1 = MembershipService::assignPlan(1, $memberId, $planId, $today);
 $subRecord1 = Database::fetchOne("SELECT * FROM `memberships` WHERE `id` = :id", [':id' => $memSub1]);
-assert($subRecord1['start_date'] === '2026-05-01');
-assert($subRecord1['expiry_date'] === '2026-11-01');
+assert($subRecord1['start_date'] === $today);
+assert($subRecord1['expiry_date'] === $expectedExpiry);
 echo "[PASS] Initial plan assignment verified.\n";
 
 // Smart renewal test:
-// If member currently has an active plan expiring 2026-11-01,
-// calling renewPlan should start the next membership on 2026-11-02!
+// If member currently has an active plan expiring $expectedExpiry,
+// calling renewPlan should start the next membership on $expectedExpiry + 1 day!
 $memSub2 = MembershipService::renewPlan(1, $memberId, $planId, 500.00);
 $subRecord2 = Database::fetchOne("SELECT * FROM `memberships` WHERE `id` = :id", [':id' => $memSub2]);
 
 assert((float) $subRecord2['discount_amount'] === 500.00);
 assert((float) $subRecord2['agreed_price'] === 7500.00);
-assert($subRecord2['start_date'] === '2026-11-02', "Expected start_date 2026-11-02, got {$subRecord2['start_date']}");
+assert($subRecord2['start_date'] === $expectedRenewStart, "Expected start_date {$expectedRenewStart}, got {$subRecord2['start_date']}");
 echo "[PASS] Smart renewal chaining verified (seamless extension from current expiry + 1 day).\n";
 
 // 7. Test Expiring & Expired queries

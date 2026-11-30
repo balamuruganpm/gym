@@ -62,6 +62,14 @@
                         </td>
                         <td class="text-end pe-4">
                             <?php if (user_role() === 'owner' && $staff['user_id'] !== $currentUserId): ?>
+                                <?php if (($staff['status'] ?? '') === 'locked'): ?>
+                                    <form action="<?= url("staff/{$staff['user_id']}/unlock") ?>" method="POST" class="d-inline me-1">
+                                        <?= csrf_field() ?>
+                                        <button type="submit" class="btn btn-sm btn-outline-warning py-1 px-2 fw-semibold">
+                                            Unlock
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
                                 <form action="<?= url("staff/{$staff['user_id']}/toggle") ?>" method="POST" class="d-inline">
                                     <?= csrf_field() ?>
                                     <button type="submit" class="btn btn-sm <?= $staff['is_active'] ? 'btn-outline-danger' : 'btn-outline-success' ?> py-1 px-2 fw-semibold">

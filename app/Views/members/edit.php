@@ -33,7 +33,7 @@
                         <div class="d-flex align-items-center gap-3">
                             <div class="rounded-circle overflow-hidden d-flex align-items-center justify-content-center bg-light border" style="width: 70px; height: 70px; flex-shrink: 0;">
                                 <?php if (!empty($member['photo_path'])): ?>
-                                    <img src="<?= asset($member['photo_path']) ?>" alt="Avatar" class="w-100 h-100 object-fit-cover">
+                                    <img src="<?= url("members/{$member['id']}/photo") ?>" alt="Avatar" class="w-100 h-100 object-fit-cover">
                                 <?php else: ?>
                                     <span class="fw-bold text-primary fs-4">
                                         <?= strtoupper(substr($member['first_name'], 0, 1) . substr($member['last_name'] ?? '', 0, 1)) ?>

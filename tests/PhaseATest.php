@@ -13,14 +13,11 @@ declare(strict_types=1);
  */
 
 $baseDir = dirname(__DIR__);
-require_once $baseDir . '/vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 
-use App\Services\Config;
 use App\Services\Session;
 use App\Services\Logger;
 use App\Middleware\RoleMiddleware;
-
-Config::load($baseDir);
 
 $total = 0;
 $passed = 0;

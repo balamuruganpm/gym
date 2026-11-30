@@ -142,6 +142,14 @@ if (!function_exists('url')) {
         $scriptDir = dirname($_SERVER['SCRIPT_NAME'] ?? '');
         $scriptDir = ($scriptDir === '/' || $scriptDir === '\\' || $scriptDir === '.') ? '' : str_replace('\\', '/', $scriptDir);
         
+        // If current request does not explicitly use /public, strip it from the base directory for clean URLs
+        $requestUri = $_SERVER['REQUEST_URI'] ?? '';
+        if (!str_contains(strtolower($requestUri), '/public')) {
+            if (str_ends_with(strtolower($scriptDir), '/public')) {
+                $scriptDir = substr($scriptDir, 0, -7);
+            }
+        }
+        
         // URL-encode directory segments (e.g. Projects All -> Projects%20All)
         $encodedSegments = array_map('rawurlencode', explode('/', $scriptDir));
         $encodedDir = implode('/', $encodedSegments);

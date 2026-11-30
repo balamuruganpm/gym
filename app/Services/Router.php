@@ -70,23 +70,23 @@ class Router
         // Normalize base path if project runs in subfolder (e.g. /Projects All/per/gym/public or /Projects All/per/gym)
         $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
         if ($scriptDir !== '/' && $scriptDir !== '\\' && $scriptDir !== '.' && !empty($scriptDir)) {
-            if (str_starts_with($path, $scriptDir)) {
+            if (stripos($path, $scriptDir) === 0) {
                 $path = substr($path, strlen($scriptDir));
             } else {
                 $parentDir = str_replace('\\', '/', dirname($scriptDir));
                 if ($parentDir !== '/' && $parentDir !== '\\' && $parentDir !== '.' && !empty($parentDir)) {
-                    if (str_starts_with($path, $parentDir)) {
+                    if (stripos($path, $parentDir) === 0) {
                         $path = substr($path, strlen($parentDir));
                     }
                 }
             }
         }
 
-        // Strip leading /public if still present
+        // Strip leading /public if still present (case-insensitive)
         $path = '/' . trim($path, '/');
-        if (str_starts_with($path, '/public/')) {
+        if (stripos($path, '/public/') === 0) {
             $path = substr($path, 7);
-        } elseif ($path === '/public') {
+        } elseif (strcasecmp($path, '/public') === 0) {
             $path = '/';
         }
 
@@ -95,8 +95,11 @@ class Router
             $path = rtrim($path, '/');
         }
 
+        // Support HEAD requests by mapping them to GET routes
+        $routeMethod = ($requestMethod === 'HEAD') ? 'GET' : $requestMethod;
+
         foreach (self::$routes as $route) {
-            if ($route['method'] !== $requestMethod) {
+            if ($route['method'] !== $routeMethod) {
                 continue;
             }
 

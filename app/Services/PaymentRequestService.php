@@ -18,15 +18,16 @@ class PaymentRequestService
     public static function submitRequest(int $gymId, int $memberId, array $data): int
     {
         $membershipId = (int) ($data['membership_id'] ?? 0);
-        $amount = (float) ($data['amount'] ?? 0);
+        $amountCents = Money::toCents($data['amount'] ?? 0);
         $paymentMethod = trim((string) ($data['payment_method'] ?? 'upi'));
         $paymentDate = !empty($data['payment_date']) ? trim((string) $data['payment_date']) : date('Y-m-d');
         $referenceNumber = !empty($data['reference_number']) ? trim((string) $data['reference_number']) : null;
         $notes = !empty($data['notes']) ? trim((string) $data['notes']) : null;
 
-        if ($amount <= 0) {
+        if ($amountCents <= 0) {
             throw new \InvalidArgumentException("Payment request amount must be greater than zero.");
         }
+        $amount = Money::fromCents($amountCents);
 
         if (!in_array($paymentMethod, self::SUPPORTED_METHODS, true)) {
             throw new \InvalidArgumentException("Invalid payment method. Supported methods: " . implode(', ', self::SUPPORTED_METHODS));
@@ -57,16 +58,18 @@ class PaymentRequestService
         }
 
         // Verify requested amount does not exceed remaining membership balance
-        $paidSum = (float) (Database::fetchOne("
-            SELECT COALESCE(SUM(amount), 0) as paid 
+        $paidStr = (string) (Database::fetchOne("
+            SELECT COALESCE(SUM(amount), '0.00') as paid 
             FROM `payments` 
             WHERE `membership_id` = :membership_id AND `status` = 'paid' AND `gym_id` = :gym_id
-        ", [':membership_id' => $membershipId, ':gym_id' => $gymId])['paid'] ?? 0.00);
+        ", [':membership_id' => $membershipId, ':gym_id' => $gymId])['paid'] ?? '0.00');
 
-        $remainingBalance = max(0.00, (float) $membership['agreed_price'] - $paidSum);
+        $paidCents = Money::toCents($paidStr);
+        $agreedCents = Money::toCents((string) $membership['agreed_price']);
+        $remainingCents = Money::maxZero($agreedCents - $paidCents);
 
-        if ($amount > ($remainingBalance + 0.01)) {
-            $formattedBalance = number_format($remainingBalance, 2);
+        if ($amountCents > $remainingCents) {
+            $formattedBalance = Money::fromCents($remainingCents);
             throw new \InvalidArgumentException("Requested amount ({$amount}) exceeds the remaining balance ({$formattedBalance}) for this membership.");
         }
 
@@ -151,7 +154,8 @@ class PaymentRequestService
 
             $membershipId = (int) $request['membership_id'];
             $memberId = (int) $request['member_id'];
-            $amount = (float) $request['amount'];
+            $amountCents = Money::toCents((string) $request['amount']);
+            $amount = Money::fromCents($amountCents);
 
             // 2. Lock and verify membership
             $stmtMem = $pdo->prepare("
@@ -166,36 +170,37 @@ class PaymentRequestService
                 throw new \InvalidArgumentException("Associated membership subscription not found.");
             }
 
-            // 3. Re-verify outstanding balance at moment of approval
+            // 3. Re-verify outstanding balance at moment of approval using integer minor units
             $stmtPaid = $pdo->prepare("
-                SELECT COALESCE(SUM(amount), 0) as paid 
+                SELECT COALESCE(SUM(amount), '0.00') as paid 
                 FROM `payments` 
                 WHERE `membership_id` = :membership_id AND `status` = 'paid' AND `gym_id` = :gym_id
             ");
             $stmtPaid->execute([':membership_id' => $membershipId, ':gym_id' => $gymId]);
-            $paidSum = (float) ($stmtPaid->fetchColumn() ?? 0.00);
+            $paidCents = Money::toCents((string) ($stmtPaid->fetchColumn() ?? '0.00'));
+            $agreedCents = Money::toCents((string) $membership['agreed_price']);
+            $currentBalanceCents = Money::maxZero($agreedCents - $paidCents);
 
-            $currentBalance = max(0.00, (float) $membership['agreed_price'] - $paidSum);
-
-            if ($amount > ($currentBalance + 0.01)) {
-                $formattedBal = number_format($currentBalance, 2);
+            if ($amountCents > $currentBalanceCents) {
+                $formattedBal = Money::fromCents($currentBalanceCents);
                 throw new \InvalidArgumentException("Cannot approve: Requested amount ({$amount}) exceeds current remaining balance ({$formattedBal}).");
             }
 
             // 4. Generate unique receipt number
             $receiptNumber = BillingService::generateReceiptNumber($gymId);
             $notes = "Approved from Offline Payment Request #{$requestId}. " . ($request['notes'] ?? '');
+            $idempotencyKey = 'mpr_' . $requestId;
 
             // 5. Insert official payment record
             $stmtPay = $pdo->prepare("
                 INSERT INTO `payments` (
                     `gym_id`, `membership_id`, `member_id`, `user_id`,
                     `receipt_number`, `amount`, `payment_method`, `payment_date`,
-                    `reference_number`, `notes`, `status`, `created_at`
+                    `reference_number`, `idempotency_key`, `notes`, `status`, `created_at`
                 ) VALUES (
                     :gym_id, :membership_id, :member_id, :user_id,
                     :receipt_number, :amount, :payment_method, :payment_date,
-                    :reference_number, :notes, 'paid', NOW()
+                    :reference_number, :idempotency_key, :notes, 'paid', NOW()
                 )
             ");
 
@@ -209,6 +214,7 @@ class PaymentRequestService
                 ':payment_method' => $request['payment_method'],
                 ':payment_date' => $request['payment_date'],
                 ':reference_number' => $request['reference_number'],
+                ':idempotency_key' => $idempotencyKey,
                 ':notes' => trim($notes),
             ]);
 

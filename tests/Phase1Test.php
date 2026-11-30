@@ -2,24 +2,21 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 
-use App\Services\Config;
 use App\Services\Database;
 use App\Validators\Validator;
 use App\Services\Csrf;
 use App\Services\Session;
-
-Config::load(__DIR__ . '/..');
 
 echo "🧪 Starting Phase 1 Integration Tests...\n";
 
 $pdo = Database::getConnection();
 
 // Test 1: Database Connection
-echo "  [Test 1] Testing PDO connection to `gym-premium`...";
+echo "  [Test 1] Testing PDO connection to isolated test DB (`gym-premium-test`)...";
 $res = Database::query("SELECT DATABASE()")->fetchColumn();
-assert($res === 'gym-premium', "Database name must be gym-premium, got: {$res}");
+assert($res === 'gym-premium-test', "Database name must be gym-premium-test, got: {$res}");
 echo " PASSED! (DB: {$res})\n";
 
 // Test 2: Verify All 11 Tables Exist

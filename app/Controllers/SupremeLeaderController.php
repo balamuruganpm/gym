@@ -323,11 +323,16 @@ class SupremeLeaderController extends Controller
             $pdo->prepare("UPDATE `gym_users` SET `is_active` = :act, `updated_at` = NOW() WHERE `user_id` = :id")
                 ->execute([':act' => $newIsActive, ':id' => $targetUserId]);
 
+            $gymRow = $pdo->prepare("SELECT `gym_id` FROM `gym_users` WHERE `user_id` = :id ORDER BY `id` ASC LIMIT 1");
+            $gymRow->execute([':id' => $targetUserId]);
+            $targetGymId = (int) ($gymRow->fetchColumn() ?: 1);
+
             // Audit Trail
             $pdo->prepare("
                 INSERT INTO `audit_logs` (`gym_id`, `user_id`, `action`, `entity_type`, `entity_id`, `details`, `created_at`)
-                VALUES (1, :admin, :action, 'user', :target, :details, NOW())
+                VALUES (:gym_id, :admin, :action, 'user', :target, :details, NOW())
             ")->execute([
+                ':gym_id' => $targetGymId,
                 ':admin' => $adminId,
                 ':action' => 'owner_status_toggled',
                 ':target' => $targetUserId,

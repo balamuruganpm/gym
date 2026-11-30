@@ -2,20 +2,17 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/../app/helpers.php';
 
 use App\Models\MembershipPlan;
 use App\Models\Member;
 use App\Services\BillingService;
-use App\Services\Config;
 use App\Services\Csrf;
 use App\Services\Database;
 use App\Services\MembershipService;
 use App\Services\Session;
 use App\Validators\Validator;
-
-Config::load(__DIR__ . '/..');
 
 echo "====================================================================\n";
 echo "       GYMFLOW ENTERPRISE MASTER TEST SUITE (PHASES 1 - 7)          \n";
@@ -42,9 +39,9 @@ function runTest(string $title, callable $testFunc): void {
 // ---------------------------------------------------------
 // MODULE 1: Database & Architecture
 // ---------------------------------------------------------
-runTest("Database Connection to `gym-premium`", function () {
+runTest("Database Connection to isolated test DB (`gym-premium-test`)", function () {
     $dbName = Database::query("SELECT DATABASE()")->fetchColumn();
-    assert($dbName === 'gym-premium', "Expected gym-premium, got {$dbName}");
+    assert($dbName === 'gym-premium-test', "Expected gym-premium-test, got {$dbName}");
 });
 
 runTest("All 11 Database Tables Verified in InnoDB", function () {
