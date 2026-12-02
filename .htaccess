@@ -1,9 +1,25 @@
+# Deny direct access to sensitive files and directories
+<FilesMatch "^\.env|composer\.(json|lock)|\.gitignore$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+Options -Indexes
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    
+
+    # Block direct web access to internal directories
+    RewriteRule ^(app|bin|config|database|docs|storage|tests|vendor|Readme)(/|$) - [F,L,NC]
+
     # Rewrite empty root to public/
     RewriteRule ^$ public/ [L]
-    
+
     # Do not rewrite if request already targets public/
     RewriteCond %{REQUEST_URI} !public/ [NC]
     RewriteRule ^(.*)$ public/$1 [L]
