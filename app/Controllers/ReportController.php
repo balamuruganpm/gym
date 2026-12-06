@@ -119,7 +119,7 @@ class ReportController extends Controller
         ]);
 
         return $this->view('reports.index', [
-            'pageTitle' => 'Reports & Analytics — GymFlow',
+            'pageTitle' => 'Reports & Analytics - GymFlow',
             'tab' => $tab,
             'startDate' => $startDate,
             'endDate' => $endDate,

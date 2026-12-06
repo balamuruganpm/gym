@@ -35,7 +35,7 @@ class PaymentRequestController extends Controller
         $totalCount = PaymentRequestService::countRequests($gymId);
 
         return $this->view('payment_requests.index', [
-            'pageTitle' => 'Member Payment Requests — GymFlow',
+            'pageTitle' => 'Member Payment Requests - GymFlow',
             'user' => $user,
             'gym' => $gym,
             'requests' => $requests,

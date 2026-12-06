@@ -17,7 +17,7 @@ function is_active_route(string $keyword, string $uri): string {
             <i class="bi bi-activity"></i>
         </div>
         <div>
-            <h1 class="gf-brand-name">GymFlow</h1>
+            <h1 class="gf-brand-name">G7DigitalXGym</h1>
             <span class="gf-brand-subtitle">
                 <?php if ($isSupreme): ?>
                     System Administration

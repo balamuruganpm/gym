@@ -34,7 +34,8 @@
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <span class="badge bg-light text-dark font-monospace border px-2 py-1 rounded-pill small">
                                 <i class="bi bi-clock me-1 text-primary"></i>
-                                <?= (int) $plan['duration_value'] ?> <?= ucfirst($plan['duration_type']) ?>
+                                <?php $dv = (int) $plan['duration_value']; ?>
+                                <?= $dv ?> <?= $dv === 1 ? ucfirst(rtrim($plan['duration_type'], 's')) : ucfirst($plan['duration_type']) ?>
                             </span>
 
                             <form action="<?= url("plans/{$plan['id']}/toggle") ?>" method="POST" class="d-inline">
@@ -58,19 +59,19 @@
 
                     <div>
                         <!-- Price -->
-                        <div class="pt-3 border-top mb-3 d-flex align-items-baseline">
-                            <span class="fs-2 fw-bold text-primary"><?= format_currency((float) $plan['price']) ?></span>
+                        <div class="pt-2 mb-3 d-flex align-items-baseline">
+                            <span class="fw-bold text-dark tabular-nums" style="font-size: 1.5rem; letter-spacing: -0.02em;"><?= format_currency((float) $plan['price']) ?></span>
                             <span class="text-muted small ms-2">/ <?= $plan['duration_value'] == 1 ? rtrim($plan['duration_type'], 's') : "{$plan['duration_value']} {$plan['duration_type']}" ?></span>
                         </div>
 
                         <!-- Actions -->
                         <div class="d-flex gap-2">
-                            <a href="<?= url("plans/{$plan['id']}/edit") ?>" class="btn btn-sm btn-light border w-100 fw-semibold text-muted">
+                            <a href="<?= url("plans/{$plan['id']}/edit") ?>" class="btn btn-sm btn-light border w-100 fw-semibold text-dark">
                                 <i class="bi bi-pencil me-1"></i> Edit Plan
                             </a>
                             <form action="<?= url("plans/{$plan['id']}/toggle") ?>" method="POST" class="w-100">
                                 <?= csrf_field() ?>
-                                <button type="submit" class="btn btn-sm <?= $plan['is_active'] ? 'btn-outline-danger' : 'btn-outline-success' ?> w-100 fw-semibold">
+                                <button type="submit" class="btn btn-sm <?= $plan['is_active'] ? 'gf-btn-outline text-muted' : 'btn-outline-success' ?> w-100 fw-semibold">
                                     <?= $plan['is_active'] ? 'Deactivate' : 'Activate' ?>
                                 </button>
                             </form>

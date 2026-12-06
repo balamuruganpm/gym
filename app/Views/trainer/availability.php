@@ -129,7 +129,7 @@
                                         <?= date('h:i A', strtotime($ex['start_time'])) ?> - <?= date('h:i A', strtotime($ex['end_time'])) ?>
                                     </td>
                                     <td class="small text-muted">
-                                        <?= e($ex['notes'] ?? '—') ?>
+                                        <?= e($ex['notes'] ?? '-') ?>
                                     </td>
                                     <td class="text-end" style="padding-right: 20px;">
                                         <form method="POST" action="<?= url('trainer/availability/' . $ex['id'] . '/delete') ?>" class="d-inline" onsubmit="return confirm('Remove this exception?');">

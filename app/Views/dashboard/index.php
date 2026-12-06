@@ -266,13 +266,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 datasets: [{
                     label: 'Revenue (₹)',
                     data: <?= json_encode($charts['trendData'] ?? []) ?>,
-                    borderColor: '#0284c7',
-                    backgroundColor: 'rgba(2, 132, 199, 0.08)',
+                    borderColor: '#dc2626',
+                    backgroundColor: 'rgba(220, 38, 38, 0.08)',
                     fill: true,
                     tension: 0.4,
                     pointRadius: 5,
                     pointHoverRadius: 7,
-                    pointBackgroundColor: '#0284c7',
+                    pointBackgroundColor: '#dc2626',
                     borderWidth: 2.5
                 }]
             },
@@ -293,6 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 scales: {
                     x: { grid: { display: false } },
                     y: {
+                        beginAtZero: true,
                         grid: { color: 'rgba(0, 0, 0, 0.05)' },
                         ticks: {
                             callback: (val) => '₹' + (val >= 1000 ? (val / 1000) + 'k' : val)
@@ -320,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 labels: planLabels,
                 datasets: [{
                     data: planCounts,
-                    backgroundColor: ['#0284c7', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'],
+                    backgroundColor: ['#dc2626', '#0f172a', '#059669', '#d97706', '#64748b'],
                     borderWidth: 2,
                     borderColor: '#ffffff',
                 }]

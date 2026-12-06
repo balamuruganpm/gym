@@ -62,7 +62,7 @@
                                     <div class="small text-dark" style="max-width: 380px; white-space: pre-line;"><?= e($r['workout_summary']) ?></div>
                                 </td>
                                 <td>
-                                    <div class="small text-muted fst-italic" style="max-width: 280px;"><?= e($r['trainer_feedback'] ?? '—') ?></div>
+                                    <div class="small text-muted fst-italic" style="max-width: 280px;"><?= e($r['trainer_feedback'] ?? '-') ?></div>
                                 </td>
                                 <td>
                                     <div class="d-flex flex-wrap gap-1">
@@ -77,7 +77,7 @@
                                             </span>
                                         <?php endif; ?>
                                         <?php if (empty($r['weight_kg']) && empty($r['body_fat_percentage'])): ?>
-                                            <span class="text-muted small">—</span>
+                                            <span class="text-muted small">-</span>
                                         <?php endif; ?>
                                     </div>
                                 </td>

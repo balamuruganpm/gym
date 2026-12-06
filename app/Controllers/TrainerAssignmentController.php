@@ -68,7 +68,7 @@ class TrainerAssignmentController extends Controller
         ", [':gym_id' => $gymId]);
 
         return $this->view('trainers.index', [
-            'pageTitle' => 'Trainer Hub & Member Assignments — GymFlow',
+            'pageTitle' => 'Trainer Hub & Member Assignments - GymFlow',
             'trainers' => $trainers,
             'assignments' => $assignments,
             'members' => $members,

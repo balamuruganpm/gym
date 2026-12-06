@@ -64,10 +64,10 @@
                                     <div class="small text-muted"><code><?= e($s['member_number']) ?></code></div>
                                 </td>
                                 <td class="small">
-                                    <?= e($s['phone'] ?? '—') ?>
+                                    <?= e($s['phone'] ?? '-') ?>
                                 </td>
                                 <td class="small text-muted">
-                                    <?= e($s['session_notes'] ?? '—') ?>
+                                    <?= e($s['session_notes'] ?? '-') ?>
                                 </td>
                                 <td>
                                     <?php if ($s['status'] === 'completed'): ?>

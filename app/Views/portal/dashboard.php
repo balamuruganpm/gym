@@ -1,38 +1,43 @@
 <?php
 /**
- * GymFlow — Member Self-Service Portal Dashboard
+ * GymFlow - Member Self-Service Portal Dashboard
  * Modern, component-based, strictly uniform all-around borders, soft shadows.
  */
 ?>
-<div class="container-fluid px-4 py-4">
+<div>
     <!-- Top Action Bar -->
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge rounded-pill bg-success-subtle text-success border px-2 py-1 fw-bold text-uppercase" style="font-size: 11px; letter-spacing: 0.05em;">
-                    <i class="bi bi-person-circle me-1"></i> Member Portal
-                </span>
-                <span class="text-muted small">&bull; <?= htmlspecialchars($gym['name'] ?? 'GymFlow') ?></span>
-            </div>
-            <h1 class="h3 fw-bold text-slate-900 mb-0">
-                Welcome, <?= htmlspecialchars($member ? ($member['first_name'] . ' ' . $member['last_name']) : ($user['name'] ?? 'Member')) ?>!
-            </h1>
+            <h2 class="fw-bold mb-1">
+                Welcome, <?= htmlspecialchars($member ? ($member['first_name'] . ' ' . $member['last_name']) : ($user['name'] ?? 'Member')) ?>
+            </h2>
+            <p class="text-muted small mb-0">
+                <?= htmlspecialchars($gym['name'] ?? 'GymFlow') ?>
+                <?php if ($member): ?>
+                    - Member ID: <span class="font-monospace fw-semibold text-dark"><?= htmlspecialchars($member['member_number']) ?></span>
+                <?php endif; ?>
+            </p>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
             <?php if ($member): ?>
-                <span class="badge bg-white text-dark border rounded-pill px-3 py-2 shadow-sm d-inline-flex align-items-center gap-2">
-                    <i class="bi bi-upc-scan text-primary"></i>
-                    <span>ID: <strong><?= htmlspecialchars($member['member_number']) ?></strong></span>
-                </span>
-                <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-2 shadow-sm d-inline-flex align-items-center gap-2"
+                <button type="button" class="btn gf-btn-outline"
                         data-bs-toggle="modal" data-bs-target="#editProfileModal">
                     <i class="bi bi-person-gear"></i>
                     <span>Edit Profile</span>
                 </button>
-                <button type="button" class="btn btn-primary rounded-pill px-3 py-2 shadow-sm d-inline-flex align-items-center gap-2"
+                <?php if (!empty($razorpay['enabled'])): ?>
+                    <button type="button" id="rzpPortalPayBtn"
+                            data-membership-id="<?= (int) ($activeMembership['id'] ?? 0) ?>"
+                            data-due="<?= number_format((float) ($outstandingBalance ?? 0), 2, '.', '') ?>"
+                            class="btn btn-success">
+                        <i class="bi bi-lightning-charge-fill"></i>
+                        <span>Pay Online (Razorpay)</span>
+                    </button>
+                <?php endif; ?>
+                <button type="button" class="btn gf-btn-primary"
                         data-bs-toggle="modal" data-bs-target="#submitPaymentModal">
                     <i class="bi bi-wallet2"></i>
-                    <span>Submit Payment</span>
+                    <span>Pay Offline (Cash / UPI)</span>
                 </button>
             <?php endif; ?>
         </div>
@@ -40,90 +45,65 @@
 
     <?php if (!$member): ?>
         <!-- Account Linking Notice if not linked to a member profile -->
-        <div class="card border rounded-4 p-5 text-center mb-4 shadow-sm bg-white">
-            <div class="bg-warning-subtle text-warning rounded-circle d-inline-flex align-items-center justify-content-center mx-auto mb-3" style="width: 64px; height: 64px; font-size: 28px;">
+        <div class="gf-card p-5 text-center mb-4">
+            <div class="bg-warning-subtle text-warning rounded-circle d-inline-flex align-items-center justify-content-center mx-auto mb-3" style="width: 56px; height: 56px; font-size: 24px;">
                 <i class="bi bi-person-exclamation"></i>
             </div>
-            <h3 class="fw-bold text-slate-900 mb-2">Member Profile Pending Linking</h3>
-            <p class="text-muted mx-auto mb-4" style="max-width: 540px;">
+            <h4 class="fw-bold mb-2">Member Profile Pending Linking</h4>
+            <p class="text-muted mx-auto mb-0" style="max-width: 520px;">
                 Your portal account is active, but it has not been linked to an enrolled member profile at <strong><?= htmlspecialchars($gym['name'] ?? 'GymFlow') ?></strong>.
-                Please contact the gym management and share your registered email (<code><?= htmlspecialchars($user['email'] ?? '') ?></code>).
+                Please contact gym management with your email (<code><?= htmlspecialchars($user['email'] ?? '') ?></code>).
             </p>
         </div>
     <?php else: ?>
+        <?php
+        $currSym = $gym['currency_symbol'] ?? '₹';
+        $expiryText = '-';
+        $expirySub = 'No active expiry date';
+        if ($activeMembership && !empty($activeMembership['expiry_date'])) {
+            $expiryTime = strtotime($activeMembership['expiry_date']);
+            $daysLeft = (int) ceil(($expiryTime - time()) / 86400);
+            $expiryText = date('M d, Y', $expiryTime);
+            $expirySub = $daysLeft > 0 ? "{$daysLeft} days remaining" : 'Pass Expired';
+        }
+        ?>
         <!-- KPI Metric Summary Cards -->
         <div class="row g-3 mb-4" id="membership-section">
             <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card border rounded-4 p-3 h-100 shadow-sm bg-white">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="text-muted small fw-medium">Current Plan</span>
-                        <span class="badge rounded-pill <?= ($activeMembership && $activeMembership['status'] === 'active') ? 'bg-success-subtle text-success border' : 'bg-secondary-subtle text-secondary border' ?> px-2 py-1">
-                            <?= htmlspecialchars(ucfirst($activeMembership['status'] ?? 'None')) ?>
-                        </span>
-                    </div>
-                    <h3 class="fw-bold mb-1 text-slate-900 text-truncate" title="<?= htmlspecialchars($activeMembership['plan_name_snapshot'] ?? 'No Active Plan') ?>">
-                        <?= htmlspecialchars($activeMembership['plan_name_snapshot'] ?? 'No Plan') ?>
-                    </h3>
-                    <span class="text-muted small">
-                        <?php if ($activeMembership): ?>
-                            Agreed: <?= htmlspecialchars($gym['currency_symbol'] ?? '₹') ?><?= number_format((float) $activeMembership['agreed_price'], 2) ?>
-                        <?php else: ?>
-                            Enrolled membership required
-                        <?php endif; ?>
-                    </span>
-                </div>
+                <?= render_component('metric_card', [
+                    'title' => 'Current Plan',
+                    'value' => $activeMembership['plan_name_snapshot'] ?? 'No Plan',
+                    'subtext' => $activeMembership ? ('Agreed: ' . $currSym . number_format((float) $activeMembership['agreed_price'], 2)) : 'Enrolled membership required',
+                    'icon' => 'bi-card-checklist',
+                    'tone' => ($activeMembership && $activeMembership['status'] === 'active') ? 'success' : 'primary',
+                ]) ?>
             </div>
-
             <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card border rounded-4 p-3 h-100 shadow-sm bg-white">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="text-muted small fw-medium">Pass Expiry</span>
-                        <span class="badge rounded-pill bg-light text-dark border px-2 py-1">Membership</span>
-                    </div>
-                    <?php if ($activeMembership && !empty($activeMembership['expiry_date'])): ?>
-                        <?php 
-                            $expiryTime = strtotime($activeMembership['expiry_date']);
-                            $daysLeft = (int) ceil(($expiryTime - time()) / 86400);
-                        ?>
-                        <h3 class="fw-bold mb-1 text-slate-900"><?= htmlspecialchars(date('M d, Y', $expiryTime)) ?></h3>
-                        <span class="small <?= $daysLeft <= 7 ? 'text-warning fw-semibold' : 'text-muted' ?>">
-                            <?= $daysLeft > 0 ? "{$daysLeft} days remaining" : 'Pass Expired' ?>
-                        </span>
-                    <?php else: ?>
-                        <h3 class="fw-bold mb-1 text-slate-900">&mdash;</h3>
-                        <span class="text-muted small">No active expiry date</span>
-                    <?php endif; ?>
-                </div>
+                <?= render_component('metric_card', [
+                    'title' => 'Pass Expiry',
+                    'value' => $expiryText,
+                    'subtext' => $expirySub,
+                    'icon' => 'bi-calendar-check',
+                    'tone' => 'primary',
+                ]) ?>
             </div>
-
             <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card border rounded-4 p-3 h-100 shadow-sm bg-white">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="text-muted small fw-medium">Outstanding Dues</span>
-                        <span class="badge rounded-pill <?= $outstandingBalance > 0 ? 'bg-danger-subtle text-danger border' : 'bg-success-subtle text-success border' ?> px-2 py-1">
-                            <?= $outstandingBalance > 0 ? 'Due' : 'Cleared' ?>
-                        </span>
-                    </div>
-                    <h3 class="fw-bold mb-1 <?= $outstandingBalance > 0 ? 'text-danger' : 'text-success' ?>">
-                        <?= htmlspecialchars($gym['currency_symbol'] ?? '₹') ?><?= number_format($outstandingBalance, 2) ?>
-                    </h3>
-                    <span class="text-muted small">
-                        <?= $outstandingBalance > 0 ? 'Pending payment balance' : 'All fees settled in full' ?>
-                    </span>
-                </div>
+                <?= render_component('metric_card', [
+                    'title' => 'Outstanding Dues',
+                    'value' => $currSym . number_format($outstandingBalance, 2),
+                    'subtext' => $outstandingBalance > 0 ? 'Pending balance' : 'All fees settled in full',
+                    'icon' => 'bi-hourglass-split',
+                    'tone' => $outstandingBalance > 0 ? 'danger' : 'success',
+                ]) ?>
             </div>
-
             <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card border rounded-4 p-3 h-100 shadow-sm bg-white">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span class="text-muted small fw-medium">Total Paid</span>
-                        <span class="badge rounded-pill bg-primary-subtle text-primary border px-2 py-1">Receipts</span>
-                    </div>
-                    <h3 class="fw-bold mb-1 text-slate-900">
-                        <?= htmlspecialchars($gym['currency_symbol'] ?? '₹') ?><?= number_format($totalPaid, 2) ?>
-                    </h3>
-                    <span class="text-muted small">Total verified transactions</span>
-                </div>
+                <?= render_component('metric_card', [
+                    'title' => 'Total Paid',
+                    'value' => $currSym . number_format($totalPaid, 2),
+                    'subtext' => 'Verified transactions',
+                    'icon' => 'bi-receipt',
+                    'tone' => 'success',
+                ]) ?>
             </div>
         </div>
 
@@ -131,56 +111,46 @@
             <!-- Left Column: Trainer & Training Sessions -->
             <div class="col-12 col-xl-5">
                 <!-- Assigned Trainer Card -->
-                <div class="card border rounded-4 p-4 shadow-sm bg-white mb-4">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="fw-bold text-slate-900 mb-0">Personal Trainer</h5>
-                        <span class="badge rounded-pill <?= $assignedTrainer ? 'bg-success-subtle text-success border' : 'bg-secondary-subtle text-secondary border' ?> px-2 py-1">
-                            <?= $assignedTrainer ? 'Assigned' : 'Unassigned' ?>
-                        </span>
-                    </div>
+                <div class="gf-card p-4 mb-4">
+                    <h5 class="fw-bold mb-3">Personal Trainer</h5>
                     <?php if ($assignedTrainer): ?>
                         <div class="d-flex align-items-center gap-3">
-                            <div class="bg-primary-subtle text-primary fw-bold rounded-circle d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; font-size: 18px;">
+                            <div class="bg-primary-subtle text-primary fw-bold rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px; font-size: 16px;">
                                 <?= htmlspecialchars(strtoupper(substr($assignedTrainer['trainer_name'], 0, 2))) ?>
                             </div>
-                            <div>
-                                <h6 class="fw-bold text-slate-900 mb-0"><?= htmlspecialchars($assignedTrainer['trainer_name']) ?></h6>
+                            <div class="min-w-0">
+                                <div class="fw-bold text-truncate"><?= htmlspecialchars($assignedTrainer['trainer_name']) ?></div>
                                 <div class="text-muted small"><?= htmlspecialchars($assignedTrainer['trainer_phone'] ?? 'No phone listed') ?></div>
-                                <div class="text-muted small"><?= htmlspecialchars($assignedTrainer['trainer_email']) ?></div>
+                                <div class="text-muted small text-truncate"><?= htmlspecialchars($assignedTrainer['trainer_email']) ?></div>
                             </div>
                         </div>
                     <?php else: ?>
-                        <div class="text-center py-3 text-muted">
-                            <i class="bi bi-person-x fs-2 d-block mb-1 text-muted"></i>
-                            <span class="small">No dedicated trainer assigned. Speak with front desk to book a coach.</span>
-                        </div>
+                        <p class="text-muted small mb-0">No dedicated trainer assigned yet. Speak with front desk to book a coach.</p>
                     <?php endif; ?>
                 </div>
 
                 <!-- Upcoming Sessions Schedule -->
-                <div class="card border rounded-4 p-4 shadow-sm bg-white mb-4" id="schedule-section">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="fw-bold text-slate-900 mb-0">Upcoming Training Sessions</h5>
-                        <span class="badge rounded-pill bg-light text-dark border px-2 py-1 small">Schedule</span>
-                    </div>
+                <div class="gf-card p-4 mb-4" id="schedule-section">
+                    <h5 class="fw-bold mb-3">Upcoming Training Sessions</h5>
                     <?php if (empty($upcomingSessions)): ?>
-                        <div class="text-center py-4 text-muted">
-                            <i class="bi bi-calendar-event fs-3 d-block mb-2 text-muted"></i>
-                            <span class="small">No upcoming sessions scheduled right now.</span>
-                        </div>
+                        <?= render_component('empty_state', [
+                            'icon' => 'bi-calendar-event',
+                            'title' => 'No Upcoming Sessions',
+                            'message' => 'Scheduled sessions with your trainer will appear here.',
+                        ]) ?>
                     <?php else: ?>
-                        <div class="list-group list-group-flush border rounded-3 overflow-hidden">
+                        <div class="d-flex flex-column gap-2">
                             <?php foreach ($upcomingSessions as $sess): ?>
-                                <div class="list-group-item d-flex align-items-center justify-content-between py-3 px-3">
+                                <div class="p-3 rounded-3 border bg-light d-flex align-items-center justify-content-between gap-2">
                                     <div>
-                                        <div class="fw-bold text-slate-900"><?= htmlspecialchars(date('D, M d, Y', strtotime($sess['session_date']))) ?></div>
+                                        <div class="fw-semibold"><?= htmlspecialchars(date('D, M d, Y', strtotime($sess['session_date']))) ?></div>
                                         <div class="text-muted small">
-                                            <i class="bi bi-clock me-1"></i> <?= htmlspecialchars(date('h:i A', strtotime($sess['start_time']))) ?> &ndash; <?= htmlspecialchars(date('h:i A', strtotime($sess['end_time']))) ?>
+                                            <i class="bi bi-clock me-1"></i> <?= htmlspecialchars(date('h:i A', strtotime($sess['start_time']))) ?> - <?= htmlspecialchars(date('h:i A', strtotime($sess['end_time']))) ?>
                                         </div>
                                     </div>
                                     <div class="text-end">
-                                        <span class="badge bg-primary-subtle text-primary border rounded-pill px-2 py-1">Scheduled</span>
-                                        <div class="text-muted small mt-1">Coach <?= htmlspecialchars($sess['trainer_name'] ?? 'Trainer') ?></div>
+                                        <?= render_component('status_badge', ['status' => 'scheduled']) ?>
+                                        <div class="text-muted small mt-1"><?= htmlspecialchars($sess['trainer_name'] ?? 'Trainer') ?></div>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
@@ -189,36 +159,34 @@
                 </div>
 
                 <!-- Workout Progress & Coach Feedback -->
-                <div class="card border rounded-4 p-4 shadow-sm bg-white">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h5 class="fw-bold text-slate-900 mb-0">Trainer Feedback & Progress</h5>
-                        <span class="badge rounded-pill bg-light text-dark border px-2 py-1 small">History</span>
-                    </div>
+                <div class="gf-card p-4">
+                    <h5 class="fw-bold mb-3">Trainer Feedback &amp; Progress</h5>
                     <?php if (empty($progressRecords)): ?>
-                        <div class="text-center py-4 text-muted">
-                            <i class="bi bi-graph-up fs-3 d-block mb-2 text-muted"></i>
-                            <span class="small">No workout progress logged yet.</span>
-                        </div>
+                        <?= render_component('empty_state', [
+                            'icon' => 'bi-graph-up',
+                            'title' => 'No Progress Logged',
+                            'message' => 'Your trainer workout summaries and body stats will appear here.',
+                        ]) ?>
                     <?php else: ?>
-                        <div class="list-group list-group-flush border rounded-3 overflow-hidden">
+                        <div class="d-flex flex-column gap-3">
                             <?php foreach ($progressRecords as $pr): ?>
-                                <div class="list-group-item py-3 px-3">
+                                <div class="p-3 rounded-3 border bg-light">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="fw-bold text-slate-900"><?= htmlspecialchars(date('M d, Y', strtotime($pr['recorded_date']))) ?></span>
-                                        <span class="text-muted small">By <?= htmlspecialchars($pr['trainer_name']) ?></span>
+                                        <span class="fw-semibold"><?= htmlspecialchars(date('M d, Y', strtotime($pr['record_date'] ?? $pr['created_at']))) ?></span>
+                                        <span class="text-muted small"><?= htmlspecialchars($pr['trainer_name']) ?></span>
                                     </div>
                                     <p class="mb-2 small text-dark"><?= nl2br(htmlspecialchars($pr['workout_summary'])) ?></p>
                                     <?php if (!empty($pr['trainer_feedback'])): ?>
-                                        <div class="p-2 bg-light border rounded-3 small text-muted mb-2">
+                                        <div class="p-2 bg-white border rounded-2 small text-muted mb-2">
                                             <i class="bi bi-chat-quote-fill me-1 text-primary"></i> <?= htmlspecialchars($pr['trainer_feedback']) ?>
                                         </div>
                                     <?php endif; ?>
-                                    <div class="d-flex gap-3 small text-muted">
-                                        <?php if ($pr['weight_kg']): ?>
-                                            <span><i class="bi bi-speedometer2 me-1"></i> Weight: <strong><?= number_format((float) $pr['weight_kg'], 1) ?> kg</strong></span>
+                                    <div class="d-flex flex-wrap gap-3 small text-muted">
+                                        <?php if (!empty($pr['weight_kg'])): ?>
+                                            <span>Weight: <strong class="tabular-nums"><?= number_format((float) $pr['weight_kg'], 1) ?> kg</strong></span>
                                         <?php endif; ?>
-                                        <?php if ($pr['body_fat_pct']): ?>
-                                            <span><i class="bi bi-percent me-1"></i> Body Fat: <strong><?= number_format((float) $pr['body_fat_pct'], 1) ?>%</strong></span>
+                                        <?php if (!empty($pr['body_fat_percentage'])): ?>
+                                            <span>Body Fat: <strong class="tabular-nums"><?= number_format((float) $pr['body_fat_percentage'], 1) ?>%</strong></span>
                                         <?php endif; ?>
                                     </div>
                                 </div>
@@ -231,86 +199,45 @@
             <!-- Right Column: Offline Payment Requests & Official Payments -->
             <div class="col-12 col-xl-7">
                 <!-- Offline Payment Requests Tracker -->
-                <div class="card border rounded-4 shadow-sm bg-white mb-4 overflow-hidden" id="payment-requests-section">
-                    <div class="card-header bg-white border-bottom p-3 d-flex align-items-center justify-content-between">
-                        <div>
-                            <h5 class="fw-bold text-slate-900 mb-0">Offline Payment Requests</h5>
-                            <span class="text-muted small">Track requests submitted for cash/UPI/bank payments</span>
-                        </div>
-                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1"
-                                data-bs-toggle="modal" data-bs-target="#submitPaymentModal">
-                            <i class="bi bi-plus-lg me-1"></i> New Request
-                        </button>
+                <div class="gf-card p-4 mb-4" id="payment-requests-section">
+                    <div class="mb-3">
+                        <h5 class="fw-bold mb-0">Payment Requests</h5>
+                        <span class="text-muted small">Requests submitted for offline cash, UPI, or bank transfers</span>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light text-muted small text-uppercase">
+                            <thead>
                                 <tr>
-                                    <th class="ps-3">Req #</th>
+                                    <th>Req #</th>
                                     <th>Amount</th>
                                     <th>Method</th>
                                     <th>Date</th>
                                     <th>Status</th>
-                                    <th class="text-end pe-3">Details / Reason</th>
+                                    <th class="text-end">Details</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if (empty($paymentRequests)): ?>
                                     <tr>
-                                        <td colspan="6" class="text-center py-4 text-muted">
-                                            <i class="bi bi-inbox fs-3 d-block mb-1 text-muted"></i>
-                                            <span class="small">No offline payment requests submitted yet.</span>
-                                        </td>
+                                        <td colspan="6" class="text-center py-4 text-muted small">No offline payment requests submitted yet.</td>
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($paymentRequests as $req): ?>
                                         <tr>
-                                            <td class="ps-3">
-                                                <span class="badge bg-light text-dark border rounded-pill px-2 py-1">
-                                                    #<?= (int) $req['id'] ?>
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <strong class="text-slate-900">
-                                                    <?= htmlspecialchars($gym['currency_symbol'] ?? '₹') ?><?= number_format((float) $req['amount'], 2) ?>
-                                                </strong>
-                                            </td>
-                                            <td>
-                                                <span class="badge bg-light text-dark border rounded-pill px-2 py-1 text-uppercase">
-                                                    <?= htmlspecialchars($req['payment_method']) ?>
-                                                </span>
-                                            </td>
-                                            <td class="small text-muted">
-                                                <?= htmlspecialchars(date('M d, Y', strtotime($req['payment_date']))) ?>
-                                            </td>
-                                            <td>
-                                                <?php if ($req['status'] === 'pending'): ?>
-                                                    <span class="badge bg-warning-subtle text-warning border px-2 py-1 rounded-pill">
-                                                        <i class="bi bi-hourglass-split me-1"></i> Pending Review
-                                                    </span>
-                                                <?php elseif ($req['status'] === 'approved'): ?>
-                                                    <span class="badge bg-success-subtle text-success border px-2 py-1 rounded-pill">
-                                                        <i class="bi bi-check-circle-fill me-1"></i> Approved
-                                                    </span>
-                                                <?php elseif ($req['status'] === 'rejected'): ?>
-                                                    <span class="badge bg-danger-subtle text-danger border px-2 py-1 rounded-pill">
-                                                        <i class="bi bi-x-circle-fill me-1"></i> Declined
-                                                    </span>
-                                                <?php endif; ?>
-                                            </td>
-                                            <td class="text-end pe-3 small">
-                                                <?php if ($req['status'] === 'approved' && !empty($req['approved_receipt_number'])): ?>
-                                                    <a href="<?= url("portal/receipts/{$req['payment_id']}") ?>" target="_blank" class="btn btn-sm btn-outline-success rounded-pill px-2 py-1 text-decoration-none">
-                                                        <i class="bi bi-receipt me-1"></i> Receipt
-                                                    </a>
+                                            <td class="font-monospace small">#<?= (int) $req['id'] ?></td>
+                                            <td class="fw-semibold tabular-nums"><?= htmlspecialchars($currSym) ?><?= number_format((float) $req['amount'], 2) ?></td>
+                                            <td><span class="badge bg-light text-dark border text-uppercase"><?= htmlspecialchars($req['payment_method']) ?></span></td>
+                                            <td class="small text-muted tabular-nums"><?= htmlspecialchars(date('M d, Y', strtotime($req['payment_date']))) ?></td>
+                                            <td><?= render_component('status_badge', ['status' => $req['status']]) ?></td>
+                                            <td class="text-end small">
+                                                <?php if ($req['status'] === 'approved' && !empty($req['payment_id'])): ?>
+                                                    <a href="<?= url("portal/receipts/{$req['payment_id']}") ?>" target="_blank" class="btn btn-sm btn-outline-success">Receipt</a>
                                                 <?php elseif ($req['status'] === 'rejected' && !empty($req['rejection_reason'])): ?>
-                                                    <span class="text-danger small" title="<?= htmlspecialchars($req['rejection_reason']) ?>">
-                                                        <?= htmlspecialchars($req['rejection_reason']) ?>
-                                                    </span>
+                                                    <span class="text-danger"><?= htmlspecialchars($req['rejection_reason']) ?></span>
                                                 <?php elseif ($req['status'] === 'pending'): ?>
-                                                    <span class="text-muted small">Awaiting Owner verification</span>
+                                                    <span class="text-muted">Awaiting review</span>
                                                 <?php else: ?>
-                                                    <span class="text-muted">&mdash;</span>
+                                                    <span class="text-muted">-</span>
                                                 <?php endif; ?>
                                             </td>
                                         </tr>
@@ -322,23 +249,21 @@
                 </div>
 
                 <!-- Verified Official Payments & Receipts -->
-                <div class="card border rounded-4 shadow-sm bg-white overflow-hidden" id="payments-section">
-                    <div class="card-header bg-white border-bottom p-3 d-flex align-items-center justify-content-between">
-                        <div>
-                            <h5 class="fw-bold text-slate-900 mb-0">Official Receipts & Payments</h5>
-                            <span class="text-muted small">Official receipts registered by <?= htmlspecialchars($gym['name'] ?? 'GymFlow') ?></span>
-                        </div>
+                <div class="gf-card p-4" id="payments-section">
+                    <div class="mb-3">
+                        <h5 class="fw-bold mb-0">Official Receipts &amp; Payments</h5>
+                        <span class="text-muted small">Verified payments registered by <?= htmlspecialchars($gym['name'] ?? 'GymFlow') ?></span>
                     </div>
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light text-muted small text-uppercase">
+                            <thead>
                                 <tr>
-                                    <th class="ps-3">Receipt #</th>
+                                    <th>Receipt #</th>
                                     <th>Date</th>
                                     <th>Plan</th>
                                     <th>Method</th>
                                     <th>Amount</th>
-                                    <th class="text-end pe-3">Action</th>
+                                    <th class="text-end">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -505,3 +430,65 @@
         </div>
     <?php endif; ?>
 </div>
+
+<?php if (!empty($razorpay['enabled']) && !empty($activeMembership)): ?>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const payBtn = document.getElementById('rzpPortalPayBtn');
+    if (!payBtn) return;
+
+    payBtn.addEventListener('click', async function () {
+        const dueAmount = parseFloat(payBtn.getAttribute('data-due') || '0');
+        if (dueAmount <= 0) {
+            alert('All fees are currently settled (₹0.00 due). Online payment will activate automatically when your next renewal or due is generated.');
+            return;
+        }
+        payBtn.disabled = true;
+        try {
+            const form = new FormData();
+            form.append('csrf_token', <?= json_encode($csrf_token ?? '') ?>);
+            form.append('membership_id', payBtn.getAttribute('data-membership-id'));
+
+            const res = await fetch(<?= json_encode(url('portal/razorpay/create-order')) ?>, { method: 'POST', body: form });
+            const data = await res.json();
+            if (!res.ok || !data.order) {
+                throw new Error(data.error || 'Could not create Razorpay order.');
+            }
+
+            const ord = data.order;
+            const rzp = new Razorpay({
+                key: ord.key_id,
+                amount: ord.amount_paise,
+                currency: ord.currency,
+                name: ord.name,
+                description: ord.description,
+                order_id: ord.order_id,
+                prefill: ord.prefill || {},
+                theme: { color: '#dc2626' },
+                handler: async function (resp) {
+                    const vForm = new FormData();
+                    vForm.append('csrf_token', <?= json_encode($csrf_token ?? '') ?>);
+                    vForm.append('razorpay_order_id', resp.razorpay_order_id);
+                    vForm.append('razorpay_payment_id', resp.razorpay_payment_id);
+                    vForm.append('razorpay_signature', resp.razorpay_signature);
+                    const vRes = await fetch(<?= json_encode(url('portal/razorpay/verify')) ?>, { method: 'POST', body: vForm });
+                    const vData = await vRes.json();
+                    if (vRes.ok && vData.redirect) {
+                        window.location.href = vData.redirect;
+                    } else {
+                        alert(vData.error || 'Payment verification failed.');
+                        payBtn.disabled = false;
+                    }
+                },
+                modal: { ondismiss: () => { payBtn.disabled = false; } }
+            });
+            rzp.open();
+        } catch (err) {
+            alert(err.message);
+            payBtn.disabled = false;
+        }
+    });
+});
+</script>
+<?php endif; ?>

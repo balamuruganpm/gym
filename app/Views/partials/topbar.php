@@ -1,26 +1,15 @@
 <?php
 $gym = current_gym();
-$user = auth_user();
 $isSupreme = is_supreme_leader();
 $isSupportMode = (bool) \App\Services\Session::get('support_mode', false);
 ?>
-<header class="gf-topbar">
-    <div class="d-flex align-items-center gap-3">
+<header class="gf-topbar <?= $isSupportMode ? '' : 'd-lg-none' ?>">
+    <div class="d-flex align-items-center gap-2">
         <!-- Mobile Toggle Button -->
         <button type="button" class="gf-icon-btn d-lg-none" id="gfSidebarToggle" aria-label="Toggle Navigation">
             <i class="bi bi-list fs-4"></i>
         </button>
-
-        <!-- Global Search Box -->
-        <div class="gf-search-box d-none d-md-block">
-            <i class="bi bi-search gf-search-icon"></i>
-            <input 
-                type="text" 
-                class="gf-search-input" 
-                placeholder="Search records, phone, or ID... (Ctrl+K)" 
-                id="globalSearchInput"
-            >
-        </div>
+        <span class="fw-bold d-lg-none" style="font-size: 16px;">GymFlow</span>
     </div>
 
     <div class="gf-topbar-actions">

@@ -26,7 +26,7 @@ class AttendanceController extends Controller
         ", [':g' => $gymId]);
 
         return $this->view('attendance.index', [
-            'pageTitle' => 'Attendance & Daily Closing — GymFlow',
+            'pageTitle' => 'Attendance & Daily Closing - GymFlow',
             'checkIns' => $checkIns,
             'closingSummary' => $closingSummary,
             'members' => $members,

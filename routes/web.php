@@ -25,6 +25,7 @@ use App\Controllers\TrainerController;
 use App\Controllers\TrainerAssignmentController;
 use App\Controllers\MemberPortalController;
 use App\Controllers\PaymentRequestController;
+use App\Controllers\RazorpayController;
 
 // ==========================================
 // 1. Guest Routes
@@ -106,6 +107,8 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware('membe
         exit;
     });
     Router::post('/portal/payments/request', [MemberPortalController::class, 'submitPaymentRequest']);
+    Router::post('/portal/razorpay/create-order', [RazorpayController::class, 'portalCreateOrder']);
+    Router::post('/portal/razorpay/verify', [RazorpayController::class, 'portalVerify']);
     Router::get('/portal/receipts/{id}', [MemberPortalController::class, 'receipt']);
     Router::post('/portal/profile', [MemberPortalController::class, 'updateProfile']);
 });
@@ -148,11 +151,16 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware(['owne
 
     Router::get('/renewals', [RenewalController::class, 'index']);
     Router::post('/renewals', [RenewalController::class, 'renew']);
+    Router::post('/renewals/send-email', [RenewalController::class, 'sendEmail']);
+    Router::post('/renewals/send-whatsapp', [RenewalController::class, 'sendWhatsApp']);
+    Router::post('/renewals/run-auto-reminders', [RenewalController::class, 'runAutoReminders']);
 
     // Payments, Billing & Reversals (Phase 4)
     Router::get('/payments', [PaymentController::class, 'index']);
     Router::get('/payments/create', [PaymentController::class, 'create']);
     Router::post('/payments', [PaymentController::class, 'store']);
+    Router::post('/payments/razorpay/create-order', [RazorpayController::class, 'staffCreateOrder']);
+    Router::post('/payments/razorpay/verify', [RazorpayController::class, 'staffVerify']);
     Router::get('/payments/{id}/receipt', [PaymentController::class, 'receipt']);
     Router::post('/payments/{id}/void', [PaymentReversalController::class, 'void']);
 

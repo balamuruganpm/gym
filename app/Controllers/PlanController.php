@@ -16,7 +16,7 @@ class PlanController extends Controller
         $plans = MembershipPlan::getAll($gymId, false);
 
         return $this->view('plans.index', [
-            'pageTitle' => 'Membership Plans — GymFlow',
+            'pageTitle' => 'Membership Plans - GymFlow',
             'plans' => $plans,
         ]);
     }
@@ -24,7 +24,7 @@ class PlanController extends Controller
     public function create(): string
     {
         return $this->view('plans.create', [
-            'pageTitle' => 'Create Membership Plan — GymFlow',
+            'pageTitle' => 'Create Membership Plan - GymFlow',
         ]);
     }
 
@@ -70,7 +70,7 @@ class PlanController extends Controller
         }
 
         return $this->view('plans.edit', [
-            'pageTitle' => "Edit Plan: {$plan['name']} — GymFlow",
+            'pageTitle' => "Edit Plan: {$plan['name']} - GymFlow",
             'plan' => $plan,
         ]);
     }

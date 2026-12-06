@@ -8,6 +8,7 @@ use App\Services\BillingService;
 use App\Services\Csrf;
 use App\Services\Database;
 use App\Services\PaymentRequestService;
+use App\Services\RazorpayService;
 use App\Services\Session;
 use App\Services\TrainerService;
 
@@ -137,7 +138,7 @@ class MemberPortalController extends Controller
         }
 
         return $this->view('portal.dashboard', [
-            'pageTitle' => 'My Gym Portal — GymFlow',
+            'pageTitle' => 'My Gym Portal - GymFlow',
             'user' => $user,
             'gym' => $gym,
             'member' => $member,
@@ -151,6 +152,7 @@ class MemberPortalController extends Controller
             'progressRecords' => $progressRecords,
             'paymentRequests' => $paymentRequests,
             'pendingRequestsCount' => $pendingRequestsCount,
+            'razorpay' => RazorpayService::getPublicConfig($gymId),
             'csrf_token' => Csrf::generate(),
         ]);
     }

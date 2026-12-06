@@ -284,7 +284,7 @@ class SupremeLeaderController extends Controller
         $lines = !empty($selectedFile) ? Logger::readLog($selectedFile, 200, $level, $search) : [];
 
         return $this->view('admin.logs', [
-            'pageTitle' => 'System & Application Logs — GymFlow',
+            'pageTitle' => 'System & Application Logs - GymFlow',
             'logFiles' => $logFiles,
             'selectedFile' => $selectedFile,
             'currentLevel' => $level,

@@ -51,7 +51,7 @@ class AuditLogController extends Controller
         ", [':gym_id' => $gymId]);
 
         return $this->view('audit_logs.index', [
-            'pageTitle' => 'Security Audit Trail — GymFlow',
+            'pageTitle' => 'Security Audit Trail - GymFlow',
             'logs' => $logs,
             'actions' => array_column($actions, 'action'),
             'currentAction' => $actionFilter,

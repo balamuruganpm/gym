@@ -45,10 +45,33 @@ $whatsappUrl = "https://wa.me/{$cleanPhone}?text={$whatsappMsg}";
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <!-- WhatsApp Chat -->
-            <a href="<?= $whatsappUrl ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success fw-semibold shadow-sm">
-                <i class="bi bi-whatsapp me-1"></i> WhatsApp
-            </a>
+            <!-- Email Reminder -->
+            <?php if (!empty($member['email']) && !empty($currentSub)): ?>
+                <form action="<?= url('renewals/send-email') ?>" method="POST" class="d-inline">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="member_id" value="<?= (int) $member['id'] ?>">
+                    <input type="hidden" name="membership_id" value="<?= (int) $currentSub['id'] ?>">
+                    <button type="submit" class="btn btn-outline-primary fw-semibold shadow-sm" title="Send Renewal/Due Email Reminder">
+                        <i class="bi bi-envelope me-1"></i> Send Email
+                    </button>
+                </form>
+            <?php endif; ?>
+
+            <!-- WhatsApp Chat / Reminder -->
+            <?php if (!empty($currentSub)): ?>
+                <form action="<?= url('renewals/send-whatsapp') ?>" method="POST" target="_blank" class="d-inline">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="member_id" value="<?= (int) $member['id'] ?>">
+                    <input type="hidden" name="membership_id" value="<?= (int) $currentSub['id'] ?>">
+                    <button type="submit" class="btn btn-outline-success fw-semibold shadow-sm">
+                        <i class="bi bi-whatsapp me-1"></i> WhatsApp
+                    </button>
+                </form>
+            <?php else: ?>
+                <a href="<?= $whatsappUrl ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success fw-semibold shadow-sm">
+                    <i class="bi bi-whatsapp me-1"></i> WhatsApp
+                </a>
+            <?php endif; ?>
 
             <!-- Edit Member -->
             <a href="<?= url("members/{$member['id']}/edit") ?>" class="btn btn-light border fw-semibold shadow-sm">

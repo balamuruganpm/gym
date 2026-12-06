@@ -156,7 +156,7 @@ class DashboardController extends Controller
         $planCounts = array_map('intval', array_column($planBreakdown, 'subscriber_count'));
 
         return $this->view('dashboard.index', [
-            'pageTitle' => 'Command Center — GymFlow',
+            'pageTitle' => 'Command Center - GymFlow',
             'gym' => $gym,
             'stats' => [
                 'total_members' => $totalMembers,

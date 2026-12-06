@@ -106,6 +106,39 @@
                     </div>
                 </div>
 
+                <div class="row g-3 mb-4 pt-3">
+                    <div class="col-12">
+                        <h6 class="fw-bold mb-1 d-flex align-items-center gap-2">
+                            <i class="bi bi-credit-card-2-back text-primary"></i> Razorpay Online Payment Gateway (Test / Live)
+                        </h6>
+                        <p class="text-muted small mb-2">Enable online payments and receipts via Razorpay. Your Key Secret is stored server-side and never exposed to browsers.</p>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="razorpay_enabled" id="rzpEnabled" value="1" <?= !empty($razorpay['enabled']) ? 'checked' : '' ?>>
+                            <label class="form-check-label small fw-semibold" for="rzpEnabled">Enable Razorpay Online Pay &amp; Receive</label>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Razorpay Key ID</label>
+                        <input type="text" name="razorpay_key_id" class="gf-form-control font-monospace" value="<?= e((string) ($razorpay['key_id'] ?? '')) ?>" placeholder="rzp_test_xxxxxxxxxxxxx">
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Razorpay Key Secret</label>
+                        <input type="password" name="razorpay_key_secret" class="gf-form-control font-monospace" value="" autocomplete="new-password" placeholder="<?= !empty($razorpay['has_secret']) ? 'Configured (enter to rotate)' : 'Enter Key Secret' ?>">
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Gym UPI ID (for Front-Desk QR)</label>
+                        <input type="text" name="gym_upi_id" class="gf-form-control font-monospace" value="<?= e((string) ($gymUpiId ?? '')) ?>" placeholder="e.g. a2dgym@upi">
+                    </div>
+                    <div class="col-sm-6 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" name="auto_reminders_enabled" id="autoReminders" value="1" <?= !empty($autoRemindersEnabled) ? 'checked' : '' ?>>
+                            <label class="form-check-label small fw-semibold" for="autoReminders">Auto Reminders (15, 10, 5, 2, 1 days &amp; Overdue)</label>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="d-flex justify-content-end">
                     <button type="submit" class="btn gf-btn-primary fw-semibold px-4 py-2 shadow-sm">
                         <i class="bi bi-check2-circle me-1"></i> Save Changes

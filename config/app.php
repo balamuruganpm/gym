@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'name' => $_ENV['APP_NAME'] ?? 'GymFlow',
+    'name' => $_ENV['APP_NAME'] ?? 'G7DigitalXGym',
     'env' => $_ENV['APP_ENV'] ?? 'development',
     'debug' => filter_var($_ENV['APP_DEBUG'] ?? true, FILTER_VALIDATE_BOOLEAN),
     'url' => $_ENV['APP_URL'] ?? 'http://localhost',

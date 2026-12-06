@@ -20,7 +20,7 @@ class ImportController extends Controller
         }
 
         return $this->view('imports.index', [
-            'pageTitle' => 'Batch Member Import — GymFlow',
+            'pageTitle' => 'Batch Member Import - GymFlow',
         ]);
     }
 

@@ -58,7 +58,7 @@ class TrainerController extends Controller
         ", [':trainer_id' => $userId, ':gym_id' => $gymId]);
 
         return $this->view('trainer.dashboard', [
-            'pageTitle' => 'Trainer Workspace — GymFlow',
+            'pageTitle' => 'Trainer Workspace - GymFlow',
             'user' => $user,
             'gym' => $gym,
             'assignedCount' => $assignedCount,
@@ -81,7 +81,7 @@ class TrainerController extends Controller
         $assignedMembers = TrainerService::getAssignedMembers($gymId, $userId);
 
         return $this->view('trainer.members', [
-            'pageTitle' => 'My Assigned Trainees — GymFlow',
+            'pageTitle' => 'My Assigned Trainees - GymFlow',
             'members' => $assignedMembers,
         ]);
     }
@@ -117,7 +117,7 @@ class TrainerController extends Controller
         $progressHistory = TrainerService::getMemberProgressHistory($gymId, $memberId, $userId);
 
         return $this->view('trainer.member_details', [
-            'pageTitle' => ($member['first_name'] . ' ' . $member['last_name']) . ' — Trainee Profile',
+            'pageTitle' => ($member['first_name'] . ' ' . $member['last_name']) . ' - Trainee Profile',
             'member' => $member,
             'activeMembership' => $activeMembership,
             'sessions' => $sessions,
@@ -136,7 +136,7 @@ class TrainerController extends Controller
         $availabilities = TrainerService::getTrainerAvailability($gymId, $userId);
 
         return $this->view('trainer.availability', [
-            'pageTitle' => 'My Availability Schedule — GymFlow',
+            'pageTitle' => 'My Availability Schedule - GymFlow',
             'availabilities' => $availabilities,
         ]);
     }
@@ -199,7 +199,7 @@ class TrainerController extends Controller
         $assignedMembers = TrainerService::getAssignedMembers($gymId, $userId);
 
         return $this->view('trainer.sessions', [
-            'pageTitle' => 'Training Sessions & Calendar — GymFlow',
+            'pageTitle' => 'Training Sessions & Calendar - GymFlow',
             'sessions' => $sessions,
             'assignedMembers' => $assignedMembers,
         ]);
@@ -286,7 +286,7 @@ class TrainerController extends Controller
         $assignedMembers = TrainerService::getAssignedMembers($gymId, $userId);
 
         return $this->view('trainer.progress', [
-            'pageTitle' => 'Workout & Training Progress — GymFlow',
+            'pageTitle' => 'Workout & Training Progress - GymFlow',
             'records' => $progressRecords,
             'assignedMembers' => $assignedMembers,
         ]);

@@ -3,60 +3,78 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= e($pageTitle ?? 'GymFlow — Futuristic Gym Management') ?></title>
+    <title><?= e($pageTitle ?? 'G7DigitalXGym - Digital Gym Management') ?></title>
     <!-- Bootstrap 5.3 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <!-- GymFlow Custom Design Tokens -->
-    <link href="<?= asset('css/app.css') ?>" rel="stylesheet">
+    <!-- G7DigitalXGym Custom Design Tokens (cache-busted) -->
+    <?php $cssVer = @filemtime(dirname(__DIR__, 2) . '/public/assets/css/app.css') ?: time(); ?>
+    <link href="<?= asset('css/app.css') ?>?v=<?= $cssVer ?>" rel="stylesheet">
 </head>
 <body>
     <div class="gf-auth-wrapper">
         <!-- Left Hero Banner -->
         <div class="gf-auth-banner">
-            <div>
+            <div class="position-relative" style="z-index: 1;">
                 <div class="d-flex align-items-center gap-3 mb-4">
-                    <div class="gf-brand-icon">
-                        <i class="bi bi-activity"></i>
+                    <div class="gf-brand-icon fw-bold" style="font-size: 16px; letter-spacing: -0.03em;">
+                        G7
                     </div>
                     <div>
-                        <h2 class="gf-brand-name text-white m-0">GymFlow</h2>
-                        <span class="gf-brand-subtitle text-white-50">Gym Management System</span>
+                        <h2 class="gf-brand-name text-white m-0">G7DigitalXGym</h2>
+                        <span class="gf-brand-subtitle text-white-50">Digital Gym Management</span>
                     </div>
                 </div>
 
-                <div class="my-5 py-4">
-                    <h1 class="display-6 fw-bold text-white mb-3" style="line-height: 1.2;">
-                        Manage Your Gym<br><span style="color: #38bdf8;">Smarter & Easier</span>
+                <div class="my-5 py-3">
+                    <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3 gf-auth-pill">
+                        <span class="rounded-circle bg-success" style="width: 7px; height: 7px;"></span>
+                        <span class="small fw-semibold text-white-50">Smart Operations Platform</span>
+                    </div>
+
+                    <h1 class="display-6 fw-bold text-white mb-3" style="line-height: 1.18; letter-spacing: -0.025em;">
+                        Manage Your Gym<br><span style="color: #f87171;">Smarter &amp; Easier</span>
                     </h1>
-                    <p class="text-white-50 fs-6 mb-5" style="max-width: 420px;">
-                        Track members, memberships, payments and renewals — all in one place with real-time accuracy.
+                    <p class="text-white-50 fs-6 mb-4" style="max-width: 440px; line-height: 1.6;">
+                        Track members, memberships, Razorpay &amp; UPI billing, automated reminders, and trainer schedules - all in one real-time workspace.
                     </p>
 
-                    <div class="d-flex flex-column gap-3">
-                        <div class="d-flex align-items-center gap-3">
-                            <i class="bi bi-check-circle-fill text-info fs-5"></i>
-                            <span class="text-white fw-semibold">Simple & Easy to Use</span>
+                    <div class="row g-3 mt-2 gf-auth-features">
+                        <div class="col-sm-6">
+                            <div class="gf-auth-feature-tile">
+                                <i class="bi bi-lightning-charge-fill text-danger fs-5 mb-2 d-inline-block"></i>
+                                <div class="text-white fw-semibold small">Minimal Workspace</div>
+                                <div class="text-white-50" style="font-size: 12px;">Fast front-desk &amp; member workflows</div>
+                            </div>
                         </div>
-                        <div class="d-flex align-items-center gap-3">
-                            <i class="bi bi-check-circle-fill text-info fs-5"></i>
-                            <span class="text-white fw-semibold">Tailored for All Gym Sizes</span>
+                        <div class="col-sm-6">
+                            <div class="gf-auth-feature-tile">
+                                <i class="bi bi-qr-code-scan text-danger fs-5 mb-2 d-inline-block"></i>
+                                <div class="text-white fw-semibold small">Razorpay &amp; UPI QR</div>
+                                <div class="text-white-50" style="font-size: 12px;">Online checkout &amp; verified offline</div>
+                            </div>
                         </div>
-                        <div class="d-flex align-items-center gap-3">
-                            <i class="bi bi-check-circle-fill text-info fs-5"></i>
-                            <span class="text-white fw-semibold">Free to Get Started (No Gateway Needed)</span>
+                        <div class="col-sm-6">
+                            <div class="gf-auth-feature-tile">
+                                <i class="bi bi-bell-fill text-danger fs-5 mb-2 d-inline-block"></i>
+                                <div class="text-white fw-semibold small">Auto Reminders</div>
+                                <div class="text-white-50" style="font-size: 12px;">Email &amp; WhatsApp expiry alerts</div>
+                            </div>
                         </div>
-                        <div class="d-flex align-items-center gap-3">
-                            <i class="bi bi-check-circle-fill text-info fs-5"></i>
-                            <span class="text-white fw-semibold">Access from Any Device & Mobile Responsive</span>
+                        <div class="col-sm-6">
+                            <div class="gf-auth-feature-tile">
+                                <i class="bi bi-shield-lock-fill text-danger fs-5 mb-2 d-inline-block"></i>
+                                <div class="text-white fw-semibold small">Role-Based Security</div>
+                                <div class="text-white-50" style="font-size: 12px;">Owner, Staff, Trainer &amp; Member</div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="pt-4 border-top border-secondary border-opacity-25 d-flex align-items-center justify-content-between text-white-50 fs-7">
-                <span>© <?= date('Y') ?> GymFlow Platform.</span>
+            <div class="pt-4 d-flex align-items-center justify-content-between text-white-50 fs-7 position-relative" style="z-index: 1;">
+                <span>© <?= date('Y') ?> G7DigitalXGym Platform.</span>
                 <span>Version 1.0</span>
             </div>
         </div>

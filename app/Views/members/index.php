@@ -165,7 +165,7 @@ $currency = current_gym()['currency_symbol'] ?? '₹';
                                         <?php endif; ?>
                                     <?php endif; ?>
                                 <?php else: ?>
-                                    <span class="text-muted small">—</span>
+                                    <span class="text-muted small">-</span>
                                 <?php endif; ?>
                             </td>
 

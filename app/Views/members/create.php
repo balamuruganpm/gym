@@ -156,7 +156,7 @@
                         <option value="">-- No plan now (assign later) --</option>
                         <?php foreach ($plans as $p): ?>
                             <option value="<?= $p['id'] ?>" data-price="<?= $p['price'] ?>" data-type="<?= $p['duration_type'] ?>" data-val="<?= $p['duration_value'] ?>">
-                                <?= e($p['name']) ?> — ₹<?= number_format((float) $p['price'], 2) ?>
+                                <?= e($p['name']) ?> - ₹<?= number_format((float) $p['price'], 2) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>

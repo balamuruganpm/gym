@@ -15,12 +15,19 @@ class Config
             return;
         }
 
-        // Determine environment before loading files so .env.testing can take precedence
+        // Determine environment before loading files so .env.testing or .env.production can take precedence
         $appEnv = $_ENV['APP_ENV'] ?? (getenv('APP_ENV') !== false ? getenv('APP_ENV') : null);
+        $httpHost = strtolower(explode(':', (string) ($_SERVER['HTTP_HOST'] ?? ''))[0]);
+        $isRemoteHost = $httpHost !== ''
+            && !in_array($httpHost, ['localhost', '127.0.0.1', '::1'], true)
+            && !str_ends_with($httpHost, '.test')
+            && !str_ends_with($httpHost, '.local');
 
         $envFiles = [];
         if ($appEnv === 'testing' && file_exists($baseDir . '/.env.testing')) {
             $envFiles[] = $baseDir . '/.env.testing';
+        } elseif (($appEnv === 'production' || $isRemoteHost) && file_exists($baseDir . '/.env.production')) {
+            $envFiles[] = $baseDir . '/.env.production';
         }
         $envFiles[] = $baseDir . '/.env';
 

@@ -152,7 +152,7 @@
                                     <?php if (!empty($req['reference_number'])): ?>
                                         <code class="text-primary small fw-semibold"><?= htmlspecialchars($req['reference_number']) ?></code>
                                     <?php else: ?>
-                                        <span class="text-muted small">&mdash;</span>
+                                        <span class="text-muted small">-</span>
                                     <?php endif; ?>
                                 </td>
                                 <td>

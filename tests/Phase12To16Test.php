@@ -14,6 +14,8 @@ use App\Models\Member;
 use App\Services\AttendanceService;
 use App\Services\Database;
 use App\Services\Policy;
+use App\Services\RazorpayService;
+use App\Services\ReminderService;
 use App\Services\Session;
 
 echo "=======================================================\n";
@@ -88,6 +90,43 @@ echo "\n4. Testing Design System Single-Sided Border Compliance (ISS-15)...\n";
 $css = file_get_contents(__DIR__ . '/../public/assets/css/app.css');
 $hasSingleBorder = (bool) preg_match('/border-(top|bottom|left|right)\s*:/i', $css);
 assertP12($hasSingleBorder === false, "app.css contains zero single-sided border rules");
+
+// 5. Razorpay Signature & Public Config Security (Phase 19)
+echo "\n5. Testing Razorpay HMAC Security & Secret Isolation...\n";
+$pubCfg = RazorpayService::getPublicConfig(1);
+assertP12(!array_key_exists('key_secret', $pubCfg) && !array_key_exists('webhook_secret', $pubCfg), "getPublicConfig never exposes secrets");
+$testSec = 'rzp_test_secret_abc123';
+$sig = hash_hmac('sha256', 'order_123|pay_456', $testSec);
+assertP12(RazorpayService::verifyPaymentSignature('order_123', 'pay_456', $sig, $testSec) === true, "Valid Razorpay HMAC signature accepted");
+assertP12(RazorpayService::verifyPaymentSignature('order_123', 'pay_456', 'tampered_sig', $testSec) === false, "Tampered Razorpay signature rejected");
+
+// 6. Automated & Manual Reminders (Phase 20)
+echo "\n6. Testing ReminderService Milestones & Deduplication (Phase 20)...\n";
+assertP12(ReminderService::AUTO_MILESTONES === [15, 10, 5, 2, 1, 0, -1, -3, -7], "AUTO_MILESTONES covers 15, 10, 5, 2, 1, 0, -1, -3, -7 days");
+
+$emailUp = ReminderService::buildEmailContent(
+    ['name' => 'Test Gym'],
+    ['first_name' => 'Asha'],
+    ['plan_name_snapshot' => 'Pro', 'expiry_date' => date('Y-m-d', strtotime('+5 days'))],
+    5
+);
+assertP12(str_contains($emailUp['subject'], '5 days'), "Upcoming 5-day email subject formatted");
+
+$emailDue = ReminderService::buildEmailContent(
+    ['name' => 'Test Gym'],
+    ['first_name' => 'Asha'],
+    ['plan_name_snapshot' => 'Pro', 'expiry_date' => date('Y-m-d', strtotime('-3 days'))],
+    -3
+);
+assertP12(str_contains($emailDue['subject'], 'expired 3 days ago'), "Overdue 3-day email subject formatted");
+
+$r1 = ReminderService::runAutomatedReminders(1);
+assertP12(
+    isset($r1['checked'], $r1['emails_sent'], $r1['whatsapp_queued'], $r1['skipped_duplicate']),
+    "runAutomatedReminders returns expected summary keys"
+);
+$r2 = ReminderService::runAutomatedReminders(1);
+assertP12($r2['emails_sent'] === 0 && $r2['whatsapp_queued'] === 0, "Immediate re-run deduplicates same-day milestone reminders");
 
 echo "\n=======================================================\n";
 echo " Phases 12-16 Test Results: {$passed}/" . ($passed + $failed) . " assertions passed\n";

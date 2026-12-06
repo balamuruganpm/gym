@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Services\Database;
 use App\Services\Policy;
+use App\Services\RazorpayService;
 use App\Services\Session;
 use App\Services\TenantContext;
 use App\Validators\Validator;
@@ -22,10 +23,22 @@ class SettingsController extends Controller
         }
 
         $gym = Database::fetchOne("SELECT * FROM `gyms` WHERE `id` = :id LIMIT 1", [':id' => $gymId]);
+        $razorpay = RazorpayService::getPublicConfig($gymId);
+        $extraSettings = [];
+        $rows = Database::fetchAll(
+            "SELECT `setting_key`, `setting_value` FROM `gym_settings` WHERE `gym_id` = :g AND `setting_key` IN ('gym_upi_id', 'auto_reminders_enabled')",
+            [':g' => $gymId]
+        );
+        foreach ($rows as $r) {
+            $extraSettings[$r['setting_key']] = (string) $r['setting_value'];
+        }
 
         return $this->view('settings.index', [
-            'pageTitle' => 'Gym Settings & Preferences — GymFlow',
+            'pageTitle' => 'Gym Settings & Preferences - GymFlow',
             'gym' => $gym,
+            'razorpay' => $razorpay,
+            'gymUpiId' => $extraSettings['gym_upi_id'] ?? '',
+            'autoRemindersEnabled' => ($extraSettings['auto_reminders_enabled'] ?? '1') !== '0',
         ]);
     }
 
@@ -78,11 +91,32 @@ class SettingsController extends Controller
                 ':timezone' => $timezone,
             ]);
 
+            // Save Razorpay settings securely in gym_settings (never overwrite secret with blank)
+            $rzpEnabled = !empty($_POST['razorpay_enabled']) ? '1' : '0';
+            $rzpKeyId = trim((string) ($_POST['razorpay_key_id'] ?? ''));
+            $rzpSecret = trim((string) ($_POST['razorpay_key_secret'] ?? ''));
+
+            $upsertSetting = static function (string $key, string $val) use ($gymId): void {
+                Database::query(
+                    "INSERT INTO `gym_settings` (`gym_id`, `setting_key`, `setting_value`, `created_at`, `updated_at`)
+                     VALUES (:g, :k, :v, NOW(), NOW())
+                     ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`), `updated_at` = NOW()",
+                    [':g' => $gymId, ':k' => $key, ':v' => $val]
+                );
+            };
+            $upsertSetting('razorpay_enabled', $rzpEnabled);
+            $upsertSetting('razorpay_key_id', $rzpKeyId);
+            if ($rzpSecret !== '') {
+                $upsertSetting('razorpay_key_secret', $rzpSecret);
+            }
+            $upsertSetting('gym_upi_id', trim((string) ($_POST['gym_upi_id'] ?? '')));
+            $upsertSetting('auto_reminders_enabled', !empty($_POST['auto_reminders_enabled']) ? '1' : '0');
+
             // Refresh session gym object
             $updatedGym = Database::fetchOne("SELECT * FROM `gyms` WHERE `id` = :id LIMIT 1", [':id' => $gymId]);
             Session::set('gym', $updatedGym);
 
-            $this->redirect('settings', ['success' => 'Gym profile & financial preferences saved successfully!']);
+            $this->redirect('settings', ['success' => 'Gym profile & payment gateway preferences saved successfully!']);
         } catch (\Throwable $e) {
             $this->back(['error' => 'Settings update failed: ' . $e->getMessage()]);
         }

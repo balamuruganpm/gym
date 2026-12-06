@@ -49,7 +49,7 @@ class MemberController extends Controller
         ", [':gym_id' => $gymId])->fetchColumn();
 
         return $this->view('members.index', [
-            'pageTitle' => 'Members Directory — GymFlow',
+            'pageTitle' => 'Members Directory - GymFlow',
             'members' => $members,
             'filters' => $filters,
             'pagination' => [
@@ -81,7 +81,7 @@ class MemberController extends Controller
         ", [':gym_id' => $gymId]);
 
         return $this->view('members.create', [
-            'pageTitle' => 'Add New Member — GymFlow',
+            'pageTitle' => 'Add New Member - GymFlow',
             'nextMemberNumber' => $nextMemberNumber,
             'plans' => $plans,
         ]);
@@ -244,7 +244,7 @@ class MemberController extends Controller
         }
 
         return $this->view('members.show', [
-            'pageTitle' => "{$profile['member']['first_name']} {$profile['member']['last_name']} — Member Profile",
+            'pageTitle' => "{$profile['member']['first_name']} {$profile['member']['last_name']} - Member Profile",
             'profile' => $profile,
             'gym' => current_gym(),
         ]);
@@ -261,7 +261,7 @@ class MemberController extends Controller
         }
 
         return $this->view('members.edit', [
-            'pageTitle' => "Edit Member #{$member['member_number']} — GymFlow",
+            'pageTitle' => "Edit Member #{$member['member_number']} - GymFlow",
             'member' => $member,
         ]);
     }

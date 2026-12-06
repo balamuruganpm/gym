@@ -15,7 +15,7 @@ class AuthController extends Controller
     public function showLogin(): string
     {
         return $this->view('auth.login', [
-            'pageTitle' => 'Login - GymFlow'
+            'pageTitle' => 'Login - G7DigitalXGym'
         ], 'layouts.auth');
     }
 

@@ -123,7 +123,7 @@
                                     <?= e($a['assigned_by_name'] ?? 'System') ?>
                                 </td>
                                 <td class="small text-muted">
-                                    <?= e($a['notes'] ?? '—') ?>
+                                    <?= e($a['notes'] ?? '-') ?>
                                 </td>
                                 <td class="text-end" style="padding-right: 20px;">
                                     <form method="POST" action="<?= url('trainers/unassign/' . $a['id']) ?>" class="d-inline" onsubmit="return confirm('End this member\'s assignment to <?= e(addslashes($a['trainer_name'])) ?>?');">

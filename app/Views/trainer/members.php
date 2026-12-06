@@ -70,7 +70,7 @@
                                     </div>
                                 </td>
                                 <td class="small">
-                                    <?= e($m['phone'] ?? '—') ?>
+                                    <?= e($m['phone'] ?? '-') ?>
                                 </td>
                                 <td>
                                     <span class="badge bg-light text-dark border">
@@ -78,7 +78,7 @@
                                     </span>
                                 </td>
                                 <td class="small text-muted">
-                                    <?= !empty($m['plan_expiry_date']) ? e(date('M d, Y', strtotime($m['plan_expiry_date']))) : '—' ?>
+                                    <?= !empty($m['plan_expiry_date']) ? e(date('M d, Y', strtotime($m['plan_expiry_date']))) : '-' ?>
                                 </td>
                                 <td class="small text-muted">
                                     <?= e(date('M d, Y', strtotime($m['assigned_at']))) ?>

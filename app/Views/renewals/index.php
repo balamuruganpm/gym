@@ -4,9 +4,17 @@
             <h2 class="fw-bold mb-1">Renewals & Reminders</h2>
             <p class="text-muted small mb-0">Track upcoming membership expiries, send 1-click WhatsApp reminders, and process instant renewals.</p>
         </div>
-        <button type="button" class="btn gf-btn-primary fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#quickRenewModal">
-            <i class="bi bi-arrow-repeat me-1"></i> Quick Renew Member
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+            <form action="<?= url('renewals/run-auto-reminders') ?>" method="POST" class="d-inline">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-outline-primary fw-semibold shadow-sm" title="Send due reminders for 15, 10, 5, 2, 1 days before expiry and overdue">
+                    <i class="bi bi-send-check me-1"></i> Run Auto-Reminders (15, 10, 5, 2, 1d &amp; Overdue)
+                </button>
+            </form>
+            <button type="button" class="btn gf-btn-primary fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#quickRenewModal">
+                <i class="bi bi-arrow-repeat me-1"></i> Quick Renew Member
+            </button>
+        </div>
     </div>
 </div>
 
@@ -109,16 +117,27 @@
                             </td>
                             <td class="text-end pe-4">
                                 <div class="d-flex align-items-center justify-content-end gap-2">
-                                    <!-- WhatsApp 1-Click Reminder -->
-                                    <a 
-                                        href="<?= $m['whatsapp_url'] ?>" 
-                                        target="_blank" 
-                                        rel="noopener noreferrer" 
-                                        class="btn btn-sm btn-outline-success fw-semibold shadow-sm"
-                                        title="Send WhatsApp Reminder"
-                                    >
-                                        <i class="bi bi-whatsapp me-1"></i> Remind
-                                    </a>
+                                    <!-- Manual Email Reminder -->
+                                    <?php if (!empty($m['email'])): ?>
+                                        <form action="<?= url('renewals/send-email') ?>" method="POST" class="d-inline">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="member_id" value="<?= (int) $m['member_id'] ?>">
+                                            <input type="hidden" name="membership_id" value="<?= (int) ($m['membership_id'] ?? $m['id'] ?? 0) ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold shadow-sm" title="Send Email Reminder">
+                                                <i class="bi bi-envelope me-1"></i> Email
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+
+                                    <!-- Manual WhatsApp Reminder (logs + opens wa.me) -->
+                                    <form action="<?= url('renewals/send-whatsapp') ?>" method="POST" target="_blank" class="d-inline">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="member_id" value="<?= (int) $m['member_id'] ?>">
+                                        <input type="hidden" name="membership_id" value="<?= (int) ($m['membership_id'] ?? $m['id'] ?? 0) ?>">
+                                        <button type="submit" class="btn btn-sm btn-outline-success fw-semibold shadow-sm" title="Log &amp; Send WhatsApp Reminder">
+                                            <i class="bi bi-whatsapp me-1"></i> WhatsApp
+                                        </button>
+                                    </form>
 
                                     <!-- Quick Renew Button -->
                                     <button 
@@ -137,6 +156,69 @@
         </div>
     <?php endif; ?>
 </div>
+
+<!-- Recent Reminder Logs -->
+<?php if (!empty($reminderLogs)): ?>
+<div class="gf-card p-0 overflow-hidden mt-4">
+    <div class="px-4 py-3 d-flex justify-content-between align-items-center bg-light">
+        <div>
+            <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>Recent Reminder Logs</h6>
+            <small class="text-muted">Automated (15, 10, 5, 2, 1d &amp; overdue) and manual Email / WhatsApp dispatches</small>
+        </div>
+        <span class="badge bg-white text-dark border rounded-pill px-3 py-1"><?= count($reminderLogs) ?> recent</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light small">
+                <tr>
+                    <th class="ps-4">Member</th>
+                    <th>Channel</th>
+                    <th>Milestone</th>
+                    <th>Trigger</th>
+                    <th>Status</th>
+                    <th class="pe-4 text-end">Sent At</th>
+                </tr>
+            </thead>
+            <tbody class="small">
+                <?php foreach ($reminderLogs as $log): ?>
+                    <tr>
+                        <td class="ps-4 fw-semibold">
+                            <?= e(trim(($log['first_name'] ?? '') . ' ' . ($log['last_name'] ?? ''))) ?>
+                            <span class="text-muted font-monospace ms-1">#<?= e($log['member_number'] ?? '') ?></span>
+                        </td>
+                        <td>
+                            <?php if (($log['channel'] ?? '') === 'email'): ?>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-envelope me-1"></i>Email</span>
+                            <?php else: ?>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-whatsapp me-1"></i>WhatsApp</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <?php
+                            $mDays = (int) ($log['milestone_days'] ?? 0);
+                            if ($mDays > 0) {
+                                echo e("{$mDays}d before expiry");
+                            } elseif ($mDays === 0) {
+                                echo 'Expiry day';
+                            } else {
+                                echo e(abs($mDays) . 'd overdue');
+                            }
+                            ?>
+                        </td>
+                        <td class="text-capitalize text-muted"><?= e($log['trigger_type'] ?? 'manual') ?></td>
+                        <td>
+                            <span class="badge <?= ($log['status'] ?? '') === 'sent' ? 'bg-success-subtle text-success' : (($log['status'] ?? '') === 'queued' ? 'bg-info-subtle text-info' : 'bg-danger-subtle text-danger') ?>">
+                                <?= e(ucfirst($log['status'] ?? 'sent')) ?>
+                            </span>
+                        </td>
+                        <td class="pe-4 text-end text-muted"><?= !empty($log['sent_at']) ? date('d M Y, h:i A', strtotime($log['sent_at'])) : '-' ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Quick Renew Modal -->
 <div class="modal fade" id="quickRenewModal" tabindex="-1" aria-hidden="true">
@@ -167,7 +249,7 @@
                             <option value="">Choose plan...</option>
                             <?php foreach ($plans as $p): ?>
                                 <option value="<?= $p['id'] ?>" data-price="<?= $p['price'] ?>">
-                                    <?= e($p['name']) ?> — <?= format_currency((float) $p['price']) ?> (<?= $p['duration_value'] ?> <?= $p['duration_type'] ?>)
+                                    <?= e($p['name']) ?> - <?= format_currency((float) $p['price']) ?> (<?= $p['duration_value'] ?> <?= $p['duration_type'] ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>

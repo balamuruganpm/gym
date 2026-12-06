@@ -33,7 +33,7 @@ class StaffController extends Controller
         ", [':gym_id' => $gymId]);
 
         return $this->view('staff.index', [
-            'pageTitle' => 'Staff & Team Access — GymFlow',
+            'pageTitle' => 'Staff & Team Access - GymFlow',
             'staffList' => $staffList,
             'currentUserId' => (int) Session::get('user.id'),
         ]);

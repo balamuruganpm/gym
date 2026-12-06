@@ -49,18 +49,18 @@
                 <input type="date" name="end_date" class="gf-form-control" value="<?= e($endDate) ?>">
             </div>
             <div class="col-sm-4 d-flex gap-2">
-                <button type="submit" class="btn gf-btn-primary w-100 fw-semibold">Apply Filter</button>
-                <a href="<?= url('reports?tab=collections') ?>" class="btn btn-light border text-muted">Current Month</a>
+                <button type="submit" class="btn gf-btn-primary flex-grow-1 fw-semibold">Apply Filter</button>
+                <a href="<?= url('reports?tab=collections') ?>" class="btn btn-light border text-muted flex-shrink-0">Current Month</a>
             </div>
         </form>
     </div>
 
     <!-- Summary Plaque -->
-    <div class="gf-card p-4 mb-4 bg-light border">
+    <div class="gf-card p-4 mb-4">
         <div class="d-flex justify-content-between align-items-center">
             <div>
                 <span class="text-muted small fw-semibold text-uppercase" style="font-size: 11px;">Verified Period Collections</span>
-                <div class="fs-2 fw-bold text-success mb-0"><?= format_currency($collectionsTotal) ?></div>
+                <div class="fw-bold text-success tabular-nums mb-0" style="font-size: 1.5rem;"><?= format_currency($collectionsTotal) ?></div>
                 <span class="text-muted small">Total collected between <?= date('d M Y', strtotime($startDate)) ?> and <?= date('d M Y', strtotime($endDate)) ?></span>
             </div>
             <div class="text-end">

@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Models\Member;
 use App\Services\BillingService;
 use App\Services\Database;
+use App\Services\RazorpayService;
 use App\Services\Session;
 use App\Services\TenantContext;
 use App\Validators\Validator;
@@ -46,7 +47,7 @@ class PaymentController extends Controller
         ", [':gym_id' => $gymId])->fetchColumn();
 
         return $this->view('payments.index', [
-            'pageTitle' => 'Payments & Billing — GymFlow',
+            'pageTitle' => 'Payments & Billing - GymFlow',
             'payments' => $payments,
             'filters' => $filters,
             'pagination' => [
@@ -100,12 +101,19 @@ class PaymentController extends Controller
         ]);
 
         $receiptNumber = BillingService::generateReceiptNumber($gymId);
+        $upiRow = Database::fetchOne(
+            "SELECT `setting_value` FROM `gym_settings` WHERE `gym_id` = :g AND `setting_key` = 'gym_upi_id' LIMIT 1",
+            [':g' => $gymId]
+        );
 
         return $this->view('payments.create', [
-            'pageTitle' => 'Record Payment — GymFlow',
+            'pageTitle' => 'Record Payment - GymFlow',
             'members' => $members,
             'preselectedMemberId' => $preselectedMemberId,
             'receiptNumber' => $receiptNumber,
+            'razorpay' => RazorpayService::getPublicConfig($gymId),
+            'gymUpiId' => (string) ($upiRow['setting_value'] ?? ''),
+            'gymName' => (string) (current_gym()['name'] ?? 'GymFlow'),
         ]);
     }
 
@@ -155,7 +163,7 @@ class PaymentController extends Controller
         }
 
         return $this->view('payments.receipt', [
-            'pageTitle' => "Receipt #{$receipt['receipt_number']} — GymFlow",
+            'pageTitle' => "Receipt #{$receipt['receipt_number']} - GymFlow",
             'receipt' => $receipt,
         ]);
     }

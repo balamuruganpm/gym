@@ -31,7 +31,7 @@
                                 data-due="<?= $m['balance_due'] ?>"
                                 <?= $selected ?>
                             >
-                                <?= e($m['first_name'] . ' ' . ($m['last_name'] ?? '')) ?> (<?= e($m['member_number']) ?>) — Due: <?= format_currency((float) $m['balance_due']) ?>
+                                <?= e($m['first_name'] . ' ' . ($m['last_name'] ?? '')) ?> (<?= e($m['member_number']) ?>) - Due: <?= format_currency((float) $m['balance_due']) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -138,10 +138,19 @@
                     ></textarea>
                 </div>
 
-                <div class="d-flex gap-2">
+                <div class="d-flex flex-wrap gap-2">
                     <button type="submit" class="btn gf-btn-primary fw-semibold px-4 py-2 shadow-sm">
-                        <i class="bi bi-check2-circle me-1"></i> Record & Generate Receipt
+                        <i class="bi bi-check2-circle me-1"></i> Record Offline &amp; Generate Receipt
                     </button>
+                    <?php if (!empty($razorpay['enabled']) || !empty($gymUpiId)): ?>
+                        <button type="button" id="rzpReceiveBtn" class="btn btn-success fw-semibold px-4 py-2 shadow-sm">
+                            <i class="bi bi-qr-code-scan me-1"></i> Receive Online (QR / Razorpay)
+                        </button>
+                    <?php else: ?>
+                        <a href="<?= url('settings') ?>" class="btn btn-outline-secondary px-3 py-2" title="Configure Razorpay or Gym UPI ID in Settings">
+                            <i class="bi bi-credit-card-2-back me-1"></i> Setup Online Pay
+                        </a>
+                    <?php endif; ?>
                     <a href="<?= url('payments') ?>" class="btn btn-light border px-4 py-2 text-muted">
                         Cancel
                     </a>
@@ -151,6 +160,56 @@
     </div>
 </div>
 
+<!-- Front-Desk Online QR & Razorpay Checkout Modal -->
+<div class="modal fade" id="onlineQrModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border shadow-lg">
+            <div class="modal-header px-4 py-3">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0"><i class="bi bi-qr-code-scan text-success me-2"></i>Receive Online Payment</h5>
+                    <small class="text-muted" id="qrModalMemberMeta">Scan UPI QR or launch Razorpay Checkout</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <div class="p-3 rounded-4 bg-light border mb-3">
+                    <div class="text-muted small text-uppercase fw-semibold">Amount to Collect</div>
+                    <div class="fw-bold fs-2 text-success" id="qrModalAmountDisplay">₹ 0.00</div>
+                </div>
+
+                <?php if (!empty($gymUpiId)): ?>
+                    <div class="mb-3">
+                        <div class="d-inline-block p-3 bg-white rounded-4 border shadow-sm">
+                            <canvas id="deskUpiQrCanvas" width="210" height="210"></canvas>
+                        </div>
+                        <div class="mt-2 small text-muted">
+                            UPI ID: <span class="fw-semibold text-dark font-monospace"><?= e($gymUpiId) ?></span>
+                        </div>
+                        <div class="small text-muted">Ask member to scan with GPay, PhonePe, Paytm, or BHIM.</div>
+                    </div>
+                <?php else: ?>
+                    <div class="alert alert-light border small text-start mb-3">
+                        <i class="bi bi-info-circle me-1 text-primary"></i>
+                        Set your <strong>Gym UPI ID</strong> in <a href="<?= url('settings') ?>">Settings</a> to display a scannable UPI QR code here.
+                    </div>
+                <?php endif; ?>
+
+                <div class="d-grid gap-2">
+                    <?php if (!empty($razorpay['enabled'])): ?>
+                        <button type="button" id="launchRazorpayCheckoutBtn" class="btn btn-success fw-semibold py-2 rounded-3">
+                            <i class="bi bi-lightning-charge-fill me-1"></i> Open Razorpay Checkout (Card / NetBanking / UPI)
+                        </button>
+                    <?php endif; ?>
+                    <button type="button" class="btn btn-outline-secondary py-2 rounded-3" data-bs-dismiss="modal">
+                        Close &amp; Record Offline UTR Instead
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const memberSelect = document.getElementById('memberSelect');
@@ -194,5 +253,107 @@ document.addEventListener('DOMContentLoaded', function () {
     if (memberSelect.value) {
         updateSelection();
     }
+
+    const rzpBtn = document.getElementById('rzpReceiveBtn');
+    const qrModalEl = document.getElementById('onlineQrModal');
+    const launchRzpBtn = document.getElementById('launchRazorpayCheckoutBtn');
+    const gymUpiId = <?= json_encode($gymUpiId ?? '') ?>;
+    const gymName = <?= json_encode($gymName ?? 'GymFlow') ?>;
+
+    if (rzpBtn && qrModalEl) {
+        rzpBtn.addEventListener('click', function () {
+            const memberId = hiddenMemberId.value;
+            const membershipId = hiddenMembershipId.value;
+            if (!memberId || !membershipId) {
+                alert('Please select a member first.');
+                return;
+            }
+            const selected = memberSelect.options[memberSelect.selectedIndex];
+            const due = parseFloat(selected?.getAttribute('data-due') || '0');
+            const amt = parseFloat(amountInput.value || '0') || due;
+            if (amt <= 0) {
+                alert('Please enter an amount greater than ₹0.00.');
+                return;
+            }
+
+            document.getElementById('qrModalMemberMeta').textContent = (selected?.text || '').trim();
+            document.getElementById('qrModalAmountDisplay').textContent = '₹ ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            const canvas = document.getElementById('deskUpiQrCanvas');
+            if (canvas && gymUpiId && typeof QRCode !== 'undefined') {
+                const upiUri = 'upi://pay?pa=' + encodeURIComponent(gymUpiId)
+                    + '&pn=' + encodeURIComponent(gymName)
+                    + '&am=' + amt.toFixed(2)
+                    + '&cu=INR'
+                    + '&tn=' + encodeURIComponent('Gym Membership Fee');
+                QRCode.toCanvas(canvas, upiUri, { width: 210, margin: 1 });
+            }
+
+            const modal = bootstrap.Modal.getOrCreateInstance(qrModalEl);
+            modal.show();
+        });
+    }
+
+    if (launchRzpBtn) {
+        launchRzpBtn.addEventListener('click', async function () {
+            const memberId = hiddenMemberId.value;
+            const membershipId = hiddenMembershipId.value;
+            const amount = amountInput.value;
+            const csrf = document.querySelector('#paymentForm input[name="csrf_token"]')?.value || '';
+            if (!memberId || !membershipId) {
+                alert('Please select a member first.');
+                return;
+            }
+            launchRzpBtn.disabled = true;
+            try {
+                const f = new FormData();
+                f.append('csrf_token', csrf);
+                f.append('member_id', memberId);
+                f.append('membership_id', membershipId);
+                if (amount) f.append('amount', amount);
+
+                const res = await fetch(<?= json_encode(url('payments/razorpay/create-order')) ?>, { method: 'POST', body: f });
+                const data = await res.json();
+                if (!res.ok || !data.order) {
+                    throw new Error(data.error || 'Unable to start Razorpay checkout.');
+                }
+                const ord = data.order;
+                const rzp = new Razorpay({
+                    key: ord.key_id,
+                    amount: ord.amount_paise,
+                    currency: ord.currency,
+                    name: ord.name,
+                    description: ord.description,
+                    order_id: ord.order_id,
+                    prefill: ord.prefill || {},
+                    theme: { color: '#dc2626' },
+                    handler: async function (resp) {
+                        const vf = new FormData();
+                        vf.append('csrf_token', csrf);
+                        vf.append('member_id', memberId);
+                        vf.append('razorpay_order_id', resp.razorpay_order_id);
+                        vf.append('razorpay_payment_id', resp.razorpay_payment_id);
+                        vf.append('razorpay_signature', resp.razorpay_signature);
+                        const vRes = await fetch(<?= json_encode(url('payments/razorpay/verify')) ?>, { method: 'POST', body: vf });
+                        const vData = await vRes.json();
+                        if (vRes.ok && vData.redirect) {
+                            window.location.href = vData.redirect;
+                        } else {
+                            alert(vData.error || 'Payment verification failed.');
+                            launchRzpBtn.disabled = false;
+                        }
+                    },
+                    modal: { ondismiss: () => { launchRzpBtn.disabled = false; } }
+                });
+                rzp.open();
+            } catch (err) {
+                alert(err.message);
+                launchRzpBtn.disabled = false;
+            }
+        });
+    }
 });
 </script>
+<?php if (!empty($razorpay['enabled'])): ?>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<?php endif; ?>
