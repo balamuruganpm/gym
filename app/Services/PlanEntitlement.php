@@ -20,12 +20,16 @@ final class PlanEntitlement
      */
     public static function forGym(int $gymId): array
     {
-        $row = Database::fetchOne("
-            SELECT `plan_tier`, `max_branches`
-            FROM `gyms`
-            WHERE `id` = :id
-            LIMIT 1
-        ", [':id' => $gymId]);
+        try {
+            $row = Database::fetchOne("
+                SELECT `plan_tier`, `max_branches`
+                FROM `gyms`
+                WHERE `id` = :id
+                LIMIT 1
+            ", [':id' => $gymId]);
+        } catch (\Throwable $e) {
+            $row = null;
+        }
 
         $tier = ($row['plan_tier'] ?? self::PLAN_BASIC) === self::PLAN_ADVANCE
             ? self::PLAN_ADVANCE

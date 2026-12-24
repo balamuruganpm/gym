@@ -33,7 +33,11 @@ class SupremeLeaderController extends Controller
         $gymsCount = $activeGym ? 1 : 0;
         $usersCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `gym_users` WHERE `gym_id` = :g", [':g' => $activeGymId])['c'] ?? 0);
         $membersCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `members` WHERE `gym_id` = :g AND `is_archived` = 0", [':g' => $activeGymId])['c'] ?? 0);
-        $branchesCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `branches` WHERE `gym_id` = :g AND `status` = 'active'", [':g' => $activeGymId])['c'] ?? 1);
+        try {
+            $branchesCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `branches` WHERE `gym_id` = :g AND `status` = 'active'", [':g' => $activeGymId])['c'] ?? 1);
+        } catch (\Throwable $e) {
+            $branchesCount = 1;
+        }
 
         // 2. Storage & Logs Status
         $logFiles = Logger::getLogFiles();
