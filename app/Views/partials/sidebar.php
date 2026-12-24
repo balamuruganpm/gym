@@ -1,43 +1,72 @@
 <?php
-$currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+$currentUri = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
 $user = auth_user();
 $gym = current_gym();
 $role = user_role();
 $isSupreme = is_supreme_leader();
 $isSupportMode = (bool) \App\Services\Session::get('support_mode', false);
+$ent = plan_entitlements();
+$isAdvance = !empty($ent['is_advance']);
+$qrEnabled = !empty($ent['features']['qr_attendance']);
 
-function is_active_route(string $keyword, string $uri): string {
-    return str_contains($uri, $keyword) ? 'active' : '';
+if (!function_exists('is_active_route')) {
+    function is_active_route(string $keyword, string $uri): string {
+        return str_contains($uri, $keyword) ? 'active' : '';
+    }
 }
 ?>
 <aside class="gf-sidebar" id="gfSidebar">
     <!-- Brand Header -->
+    <?php
+    $brandName = (string) company_info('brand_name', 'G7 Gym OS');
+    $brandShort = (string) company_info('brand_short', 'G7');
+    $logoPath = (string) company_info('logo_path', '');
+    ?>
     <div class="gf-sidebar-brand">
-        <div class="gf-brand-icon">
-            <i class="bi bi-activity"></i>
+        <div class="gf-brand-icon" style="<?= $isAdvance ? 'background: linear-gradient(135deg, #2563eb, #7c3aed);' : 'background: linear-gradient(135deg, #dc2626, #b91c1c);' ?>">
+            <?php if ($logoPath !== ''): ?>
+                <img src="<?= asset($logoPath) ?>" alt="<?= e($brandShort) ?>" style="width: 24px; height: 24px; object-fit: contain;">
+            <?php else: ?>
+                <span class="fw-bold" style="font-size: 14px;"><?= e($brandShort) ?></span>
+            <?php endif; ?>
         </div>
         <div>
-            <h1 class="gf-brand-name">G7DigitalXGym</h1>
+            <h1 class="gf-brand-name"><?= e($brandName) ?></h1>
             <span class="gf-brand-subtitle">
-                <?php if ($isSupreme): ?>
+                <?php if ($isSupreme && !$isSupportMode): ?>
                     System Administration
                 <?php elseif ($role === 'trainer'): ?>
                     Trainer Portal
                 <?php elseif ($role === 'member'): ?>
                     Member Self-Service
-                <?php else: ?>
+                <?php elseif ($isAdvance): ?>
                     Gym Management
+                <?php else: ?>
+                    Gym Management — Basic
                 <?php endif; ?>
             </span>
         </div>
     </div>
 
+    <?php if (!$isSupreme || $isSupportMode): ?>
+        <?php if (!in_array($role, ['trainer', 'member'], true)): ?>
+            <div class="px-3 pb-2">
+                <div class="rounded-pill px-3 py-1 text-center small fw-semibold"
+                     style="<?= $isAdvance
+                         ? 'background: rgba(124, 58, 237, 0.22); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); font-size: 11px;'
+                         : 'background: rgba(255, 255, 255, 0.08); color: #cbd5e1; border: 1px solid rgba(255, 255, 255, 0.14); font-size: 11px;' ?>">
+                    <i class="bi <?= $isAdvance ? 'bi-stars' : 'bi-box' ?> me-1"></i>
+                    <?= $isAdvance ? 'Advance Plan (Multi-Branch)' : 'Basic Plan (Single Gym)' ?>
+                </div>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
+
     <!-- Navigation Menu -->
     <ul class="gf-sidebar-menu">
         <?php if ($isSupreme && !$isSupportMode): ?>
-            <!-- ================= SupremeLeader Platform Admin Navigation ================= -->
             <li class="mt-2 mb-1 px-3">
-                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">System Operations</span>
+                <span class="small text-uppercase fw-bold" style="color: #64748b; font-size: 10px; letter-spacing: 0.06em;">System Operations</span>
             </li>
             <li>
                 <a href="<?= url('admin/system') ?>" class="gf-nav-link <?= is_active_route('admin/system', $currentUri) ?>">
@@ -59,45 +88,51 @@ function is_active_route(string $keyword, string $uri): string {
             </li>
 
         <?php elseif ($role === 'trainer'): ?>
-            <!-- ================= Trainer Portal Navigation ================= -->
             <li class="mt-2 mb-1 px-3">
-                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Training Center</span>
+                <span class="small text-uppercase fw-bold" style="color: #64748b; font-size: 10px; letter-spacing: 0.06em;">Attendance &amp; Training</span>
             </li>
             <li>
                 <a href="<?= url('trainer/dashboard') ?>" class="gf-nav-link <?= is_active_route('trainer/dashboard', $currentUri) ?>">
                     <i class="bi bi-grid-fill"></i>
-                    <span>Trainer Hub</span>
+                    <span>Trainer Home</span>
+                </a>
+            </li>
+            <li>
+                <a href="<?= url('trainer/attendance') ?>" class="gf-nav-link <?= is_active_route('trainer/attendance', $currentUri) ?>">
+                    <i class="bi bi-calendar-check-fill"></i>
+                    <span>Attendance</span>
                 </a>
             </li>
             <li>
                 <a href="<?= url('trainer/members') ?>" class="gf-nav-link <?= is_active_route('trainer/members', $currentUri) ?>">
                     <i class="bi bi-people-fill"></i>
-                    <span>Assigned Members</span>
+                    <span>Members</span>
                 </a>
             </li>
-            <li>
-                <a href="<?= url('trainer/sessions') ?>" class="gf-nav-link <?= is_active_route('trainer/sessions', $currentUri) || is_active_route('trainer/schedule', $currentUri) ? 'active' : '' ?>">
-                    <i class="bi bi-calendar-check-fill"></i>
-                    <span>Session Calendar</span>
-                </a>
-            </li>
-            <li>
-                <a href="<?= url('trainer/availability') ?>" class="gf-nav-link <?= is_active_route('trainer/availability', $currentUri) ?>">
-                    <i class="bi bi-clock-history"></i>
-                    <span>My Availability</span>
-                </a>
-            </li>
-            <li>
-                <a href="<?= url('trainer/progress') ?>" class="gf-nav-link <?= is_active_route('trainer/progress', $currentUri) ?>">
-                    <i class="bi bi-graph-up-arrow"></i>
-                    <span>Progress Tracker</span>
-                </a>
-            </li>
+            <?php if ($isAdvance): ?>
+                <li>
+                    <a href="<?= url('trainer/sessions') ?>" class="gf-nav-link <?= is_active_route('trainer/sessions', $currentUri) || is_active_route('trainer/schedule', $currentUri) ? 'active' : '' ?>">
+                        <i class="bi bi-calendar-check-fill"></i>
+                        <span>Session Calendar</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= url('trainer/availability') ?>" class="gf-nav-link <?= is_active_route('trainer/availability', $currentUri) ?>">
+                        <i class="bi bi-clock-history"></i>
+                        <span>My Availability</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= url('trainer/progress') ?>" class="gf-nav-link <?= is_active_route('trainer/progress', $currentUri) ?>">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        <span>Progress Tracker</span>
+                    </a>
+                </li>
+            <?php endif; ?>
 
         <?php elseif ($role === 'member'): ?>
-            <!-- ================= Member Self-Service Portal Navigation ================= -->
             <li class="mt-2 mb-1 px-3">
-                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">My Membership</span>
+                <span class="small text-uppercase fw-bold" style="color: #64748b; font-size: 10px; letter-spacing: 0.06em;">My Membership</span>
             </li>
             <li>
                 <a href="<?= url('portal/dashboard') ?>" class="gf-nav-link <?= is_active_route('portal/dashboard', $currentUri) ?>">
@@ -108,13 +143,13 @@ function is_active_route(string $keyword, string $uri): string {
             <li>
                 <a href="<?= url('portal/membership') ?>" class="gf-nav-link <?= is_active_route('portal/membership', $currentUri) ?>">
                     <i class="bi bi-card-heading"></i>
-                    <span>Pass & Benefits</span>
+                    <span>Pass &amp; Benefits</span>
                 </a>
             </li>
             <li>
                 <a href="<?= url('portal/payments') ?>" class="gf-nav-link <?= is_active_route('portal/payments', $currentUri) ?>">
                     <i class="bi bi-receipt"></i>
-                    <span>Receipts & Dues</span>
+                    <span>Receipts &amp; Dues</span>
                 </a>
             </li>
             <li>
@@ -131,7 +166,6 @@ function is_active_route(string $keyword, string $uri): string {
             </li>
 
         <?php else: ?>
-            <!-- ================= Owner / Staff Gym Navigation ================= -->
             <?php
             $pendingReqCount = 0;
             $activeGymId = (int) (\App\Services\Session::get('gym_id') ?? 0);
@@ -146,87 +180,156 @@ function is_active_route(string $keyword, string $uri): string {
                 }
             }
             ?>
-            <li class="mt-2 mb-1 px-3">
-                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Workspace</span>
-            </li>
+            <!-- 1. Dashboard -->
             <li>
                 <a href="<?= url('dashboard') ?>" class="gf-nav-link <?= is_active_route('dashboard', $currentUri) ?>">
                     <i class="bi bi-grid-fill"></i>
                     <span>Dashboard</span>
                 </a>
             </li>
+
+            <!-- 2. Branches (Advance Plan Only) -->
+            <?php if ($isAdvance): ?>
+                <li>
+                    <a href="<?= url('branches') ?>" class="gf-nav-link <?= is_active_route('branches', $currentUri) ?>">
+                        <i class="bi bi-buildings"></i>
+                        <span>Branches</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+
+            <!-- 3. Members -->
             <li>
                 <a href="<?= url('members') ?>" class="gf-nav-link <?= is_active_route('members', $currentUri) ?>">
-                    <i class="bi bi-people-fill"></i>
+                    <i class="bi bi-people"></i>
                     <span>Members</span>
                 </a>
             </li>
-            <li>
-                <a href="<?= url('attendance') ?>" class="gf-nav-link <?= is_active_route('attendance', $currentUri) ?>">
-                    <i class="bi bi-person-check-fill"></i>
-                    <span>Attendance</span>
-                </a>
-            </li>
 
-            <li class="mt-3 mb-1 px-3">
-                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Membership &amp; Billing</span>
-            </li>
+            <!-- 4. Membership Plans -->
             <li>
                 <a href="<?= url('plans') ?>" class="gf-nav-link <?= is_active_route('plans', $currentUri) ?>">
-                    <i class="bi bi-card-checklist"></i>
+                    <i class="bi bi-layers"></i>
                     <span>Membership Plans</span>
                 </a>
             </li>
+
+            <!-- 5. Payments -->
             <li>
-                <a href="<?= url('payments') ?>" class="gf-nav-link <?= is_active_route('payments', $currentUri) ?>">
-                    <i class="bi bi-wallet2"></i>
+                <a href="<?= url('payments') ?>" class="gf-nav-link <?= is_active_route('payments', $currentUri) && !str_contains($currentUri, 'payment-requests') ? 'active' : '' ?>">
+                    <i class="bi bi-credit-card"></i>
                     <span>Payments</span>
                 </a>
             </li>
+
+            <!-- 6. Renewals -->
             <li>
                 <a href="<?= url('renewals') ?>" class="gf-nav-link <?= is_active_route('renewals', $currentUri) ?>">
-                    <i class="bi bi-clock-history"></i>
+                    <i class="bi bi-arrow-repeat"></i>
                     <span>Renewals</span>
                 </a>
             </li>
+
+            <!-- 7. Payment Requests -->
             <li>
                 <a href="<?= url('payment-requests') ?>" class="gf-nav-link d-flex align-items-center justify-content-between <?= is_active_route('payment-requests', $currentUri) ?>">
-                    <span class="d-flex align-items-center gap-2"><i class="bi bi-credit-card-2-front-fill"></i><span>Payment Requests</span></span>
+                    <span class="d-flex align-items-center gap-2"><i class="bi bi-wallet2"></i><span>Payment Requests</span></span>
                     <?php if ($pendingReqCount > 0): ?>
                         <span class="badge rounded-pill bg-warning text-dark"><?= $pendingReqCount ?></span>
                     <?php endif; ?>
                 </a>
             </li>
 
-            <li class="mt-3 mb-1 px-3">
-                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Training</span>
-            </li>
+            <!-- 8. Attendance (Sub-items differ by Basic vs Advance) -->
             <li>
-                <a href="<?= url('trainers') ?>" class="gf-nav-link <?= is_active_route('trainers', $currentUri) ?>">
-                    <i class="bi bi-award-fill"></i>
-                    <span>Trainers</span>
+                <a href="<?= url('attendance') ?>" class="gf-nav-link <?= is_active_route('attendance', $currentUri) ?>">
+                    <i class="bi bi-calendar-check"></i>
+                    <span>Attendance</span>
                 </a>
+                <ul class="list-unstyled ps-4 mb-1 mt-1">
+                    <?php if ($qrEnabled): ?>
+                        <li>
+                            <a href="<?= url('attendance?mode=qr') ?>" class="gf-nav-link py-1 small" style="font-size: 12.5px;">
+                                <span class="rounded-circle bg-success d-inline-block" style="width: 6px; height: 6px;"></span>
+                                <span>QR Check-In / Out</span>
+                            </a>
+                        </li>
+                    <?php endif; ?>
+                    <li>
+                        <a href="<?= url('attendance?mode=manual') ?>" class="gf-nav-link py-1 small" style="font-size: 12.5px;">
+                            <span class="rounded-circle <?= $isAdvance ? 'bg-info' : 'bg-success' ?> d-inline-block" style="width: 6px; height: 6px;"></span>
+                            <span><?= $isAdvance ? 'Manual Check-In / Out' : 'Check-In' ?></span>
+                        </a>
+                    </li>
+                    <?php if (!$isAdvance): ?>
+                        <li>
+                            <a href="<?= url('attendance?mode=manual') ?>" class="gf-nav-link py-1 small" style="font-size: 12.5px;">
+                                <span class="rounded-circle bg-danger d-inline-block" style="width: 6px; height: 6px;"></span>
+                                <span>Check-Out</span>
+                            </a>
+                        </li>
+                    <?php endif; ?>
+                </ul>
             </li>
 
-            <li class="mt-3 mb-1 px-3">
-                <span class="small text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.05em;">Management</span>
-            </li>
-            <li>
-                <a href="<?= url('reports') ?>" class="gf-nav-link <?= is_active_route('reports', $currentUri) ?>">
-                    <i class="bi bi-bar-chart-line-fill"></i>
-                    <span>Reports</span>
-                </a>
-            </li>
+            <!-- 9. Trainers & 10. Finance Reports (Advance Plan Only) -->
+            <?php if ($isAdvance): ?>
+                <li>
+                    <a href="<?= url('trainers') ?>" class="gf-nav-link <?= is_active_route('trainers', $currentUri) ?>">
+                        <i class="bi bi-person-workspace"></i>
+                        <span>Trainers</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="<?= url('reports') ?>" class="gf-nav-link <?= is_active_route('reports', $currentUri) ?>">
+                        <i class="bi bi-bar-chart-line"></i>
+                        <span>Finance Reports</span>
+                    </a>
+                    <ul class="list-unstyled ps-4 mb-1 mt-1">
+                        <li>
+                            <a href="<?= url('reports?tab=collections') ?>" class="gf-nav-link py-1 small" style="font-size: 12.5px;">
+                                <span class="rounded-circle bg-light d-inline-block" style="width: 5px; height: 5px; opacity: 0.6;"></span>
+                                <span>Monthly Report</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="<?= url('reports?tab=plans') ?>" class="gf-nav-link py-1 small" style="font-size: 12.5px;">
+                                <span class="rounded-circle bg-light d-inline-block" style="width: 5px; height: 5px; opacity: 0.6;"></span>
+                                <span>Yearly / Plan Summary</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+            <?php endif; ?>
+
+            <!-- Settings (Owner / Support Mode) -->
             <?php if ($role === 'owner' || $isSupportMode): ?>
+                <li>
+                    <a href="<?= url('settings') ?>" class="gf-nav-link <?= is_active_route('settings', $currentUri) ?>">
+                        <i class="bi bi-gear"></i>
+                        <span>Settings</span>
+                    </a>
+                </li>
+                <li class="mt-2 mb-1 px-3">
+                    <span class="small text-uppercase fw-bold" style="color: #64748b; font-size: 10px; letter-spacing: 0.06em;">Administration</span>
+                </li>
+                <?php if (!$isAdvance): ?>
+                    <li>
+                        <a href="<?= url('reports') ?>" class="gf-nav-link <?= is_active_route('reports', $currentUri) ?>">
+                            <i class="bi bi-file-earmark-bar-graph"></i>
+                            <span>Reports</span>
+                        </a>
+                    </li>
+                <?php endif; ?>
                 <li>
                     <a href="<?= url('staff') ?>" class="gf-nav-link <?= is_active_route('staff', $currentUri) ?>">
                         <i class="bi bi-person-badge"></i>
-                        <span>Staff</span>
+                        <span>Staff &amp; Trainers</span>
                     </a>
                 </li>
                 <li>
                     <a href="<?= url('imports') ?>" class="gf-nav-link <?= is_active_route('imports', $currentUri) ?>">
-                        <i class="bi bi-cloud-arrow-up-fill"></i>
+                        <i class="bi bi-cloud-arrow-up"></i>
                         <span>Import / Export</span>
                     </a>
                 </li>
@@ -234,12 +337,6 @@ function is_active_route(string $keyword, string $uri): string {
                     <a href="<?= url('audit-logs') ?>" class="gf-nav-link <?= is_active_route('audit-logs', $currentUri) ?>">
                         <i class="bi bi-shield-check"></i>
                         <span>Audit Logs</span>
-                    </a>
-                </li>
-                <li>
-                    <a href="<?= url('settings') ?>" class="gf-nav-link <?= is_active_route('settings', $currentUri) ?>">
-                        <i class="bi bi-gear-fill"></i>
-                        <span>Settings</span>
                     </a>
                 </li>
             <?php endif; ?>
@@ -264,14 +361,14 @@ function is_active_route(string $keyword, string $uri): string {
                     <?= strtoupper(substr($user['name'] ?? 'U', 0, 1)) ?>
                 </div>
                 <div class="overflow-hidden">
-                    <div class="fw-bold text-dark text-truncate small" style="max-width: 130px;">
-                        <?= e($user['name'] ?? 'User') ?>
+                    <div class="fw-bold text-truncate small" style="max-width: 130px; color: #0f172a;">
+                        <?= e($gym['name'] ?? ($user['name'] ?? 'User')) ?>
                     </div>
                     <div class="text-muted small text-truncate" style="font-size: 11px;">
-                        <?php if ($isSupreme): ?>
+                        <?php if ($isSupreme && !$isSupportMode): ?>
                             SupremeLeader
                         <?php else: ?>
-                            <?= ucfirst($role ?? 'Staff') ?>
+                            <?= e(ucwords(str_replace('_', ' ', (string) ($role ?? 'Owner')))) ?>
                         <?php endif; ?>
                     </div>
                 </div>

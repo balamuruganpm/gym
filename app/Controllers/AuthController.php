@@ -104,10 +104,10 @@ class AuthController extends Controller
             return;
         }
 
-        // 2. Fetch user's gym membership and role with operational gym check
-        $opGymId = Config::get('app.operational_gym_id');
+        // 2. Fetch user's gym membership and role with single-gym operational check
+        $opGymId = Config::get('app.operational_gym_id') ?: company_info('gym_id');
         $gymUserSql = "
-            SELECT gu.role, gu.is_active, g.* 
+            SELECT gu.role, gu.is_active, gu.branch_id AS user_branch_id, g.* 
             FROM `gym_users` gu
             JOIN `gyms` g ON g.id = gu.gym_id
             WHERE gu.user_id = :user_id AND gu.is_active = 1 AND g.status = 'active'
@@ -142,6 +142,11 @@ class AuthController extends Controller
         Session::set('user', $user);
         Session::set('user_role', $role);
         Session::set('gym_id', (int) $gymUser['id']);
+        if (!empty($gymUser['user_branch_id'])) {
+            Session::set('user_branch_id', (int) $gymUser['user_branch_id']);
+        } else {
+            Session::remove('user_branch_id');
+        }
         Session::set('gym', [
             'id' => (int) $gymUser['id'],
             'name' => $gymUser['name'],
@@ -149,6 +154,10 @@ class AuthController extends Controller
             'currency_symbol' => $gymUser['currency_symbol'] ?? '₹',
             'currency_code' => $gymUser['currency_code'] ?? 'INR',
             'timezone' => $gymUser['timezone'] ?? 'Asia/Kolkata',
+            'plan_tier' => $gymUser['plan_tier'] ?? 'basic',
+            'max_branches' => (int) ($gymUser['max_branches'] ?? 1),
+            'qr_attendance_enabled' => (int) ($gymUser['qr_attendance_enabled'] ?? 0),
+            'branch_manager_enabled' => (int) ($gymUser['branch_manager_enabled'] ?? 0),
         ]);
 
         Logger::info('User authenticated successfully', [

@@ -117,6 +117,48 @@ if (!function_exists('is_supreme_leader')) {
     }
 }
 
+if (!function_exists('plan_entitlements')) {
+    function plan_entitlements(): array
+    {
+        return \App\Services\PlanEntitlement::current();
+    }
+}
+
+if (!function_exists('is_advance_plan')) {
+    function is_advance_plan(): bool
+    {
+        return \App\Services\PlanEntitlement::isAdvance();
+    }
+}
+
+if (!function_exists('is_basic_plan')) {
+    function is_basic_plan(): bool
+    {
+        return \App\Services\PlanEntitlement::isBasic();
+    }
+}
+
+if (!function_exists('has_plan_feature')) {
+    function has_plan_feature(string $feature): bool
+    {
+        return \App\Services\PlanEntitlement::hasFeature($feature);
+    }
+}
+
+if (!function_exists('company_info')) {
+    function company_info(?string $key = null, mixed $default = null): mixed
+    {
+        $info = \App\Services\Config::get('companyInfoDetails', []);
+        if (!is_array($info)) {
+            $info = [];
+        }
+        if ($key === null) {
+            return $info;
+        }
+        return $info[$key] ?? $default;
+    }
+}
+
 if (!function_exists('e')) {
     function e(mixed $val): string
     {

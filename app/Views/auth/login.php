@@ -1,6 +1,6 @@
 <div class="text-center mb-4">
     <div class="d-inline-flex align-items-center justify-content-center mb-3 d-lg-none">
-        <div class="gf-brand-icon fw-bold" style="font-size: 16px;">G7</div>
+        <div class="gf-brand-icon fw-bold" style="font-size: 16px;"><?= e(company_info('brand_short', 'G7')) ?></div>
     </div>
     <div class="mb-2">
         <span class="badge rounded-pill bg-light text-dark border px-3 py-1 fw-semibold" style="font-size: 11px;">
@@ -8,7 +8,7 @@
         </span>
     </div>
     <h2 class="fw-bold mb-1" style="letter-spacing: -0.02em;">Welcome Back</h2>
-    <p class="text-muted small mb-0">Sign in to your G7DigitalXGym workspace</p>
+    <p class="text-muted small mb-0">Sign in to your <?= e(company_info('brand_name', 'G7 Gym OS')) ?> workspace</p>
 </div>
 
 <!-- Render Flash Alerts -->

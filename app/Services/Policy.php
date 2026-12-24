@@ -14,14 +14,21 @@ final class Policy
             'members.manage', 'plans.manage', 'payments.record', 'payments.reverse',
             'payment_requests.review', 'reports.view', 'trainers.manage',
             'sessions.manage', 'staff.manage', 'settings.manage', 'audit_logs.view',
-            'imports.manage',
+            'imports.manage', 'branches.manage', 'attendance.manage', 'attendance.qr',
+        ],
+        'branch_manager' => [
+            'members.manage', 'plans.view', 'payments.record',
+            'payment_requests.review', 'reports.view_restricted', 'trainers.view',
+            'attendance.manage', 'attendance.qr', 'branches.view_own',
         ],
         'staff' => [
             'members.manage', 'plans.view', 'payments.record',
             'payment_requests.review', 'reports.view_restricted', 'trainers.view',
+            'attendance.manage',
         ],
         'trainer' => [
             'members.view_assigned', 'sessions.manage_assigned', 'progress.manage_assigned',
+            'attendance.manage',
         ],
         'member' => [
             'portal.view_own', 'payment_requests.submit_own', 'receipts.view_own',

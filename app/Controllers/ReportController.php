@@ -16,7 +16,7 @@ class ReportController extends Controller
         $gymId = TenantContext::getGymId();
         $userRole = (string) (Session::get('user.role') ?? Session::get('user_role') ?? '');
 
-        if (!Policy::allows($userRole, 'reports.view') && !Policy::allows($userRole, 'reports.view_restricted')) {
+        if (!Policy::allows($userRole, 'reports.view') && !Policy::allows($userRole, 'reports.view_restricted') && !Policy::isReadOnlySupportMode()) {
             $this->redirect('dashboard', ['error' => 'Unauthorized: Only gym staff and owners can access financial reports.']);
         }
 

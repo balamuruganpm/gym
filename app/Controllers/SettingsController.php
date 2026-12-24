@@ -18,7 +18,7 @@ class SettingsController extends Controller
         $gymId = TenantContext::getGymId();
         $userRole = (string) (Session::get('user.role') ?? Session::get('user_role') ?? '');
 
-        if (!Policy::allows($userRole, 'settings.manage')) {
+        if (!Policy::allows($userRole, 'settings.manage') && !Policy::isReadOnlySupportMode()) {
             $this->redirect('dashboard', ['error' => 'Only the gym owner can access gym profile settings.']);
         }
 

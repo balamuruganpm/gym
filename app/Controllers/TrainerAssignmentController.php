@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Services\Database;
+use App\Services\PlanEntitlement;
 use App\Services\Session;
 use App\Services\TenantContext;
 use App\Services\TrainerService;
@@ -18,6 +19,9 @@ class TrainerAssignmentController extends Controller
     public function index(): string
     {
         $gymId = TenantContext::getGymId();
+        if (!PlanEntitlement::hasFeature('trainer_management', $gymId)) {
+            $this->redirect('dashboard', ['error' => 'Trainer Management is available on the Advance Plan.']);
+        }
 
         // 1. All Trainers in Gym
         $trainers = Database::fetchAll("

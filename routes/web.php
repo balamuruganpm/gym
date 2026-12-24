@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Services\Router;
 use App\Controllers\AuthController;
 use App\Controllers\AttendanceController;
+use App\Controllers\BranchController;
 use App\Controllers\DashboardController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\GuestMiddleware;
@@ -62,6 +63,7 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware('supre
     Router::post('/admin/exit-support', [SupremeLeaderController::class, 'exitSupport']);
     Router::get('/admin/logs', [SupremeLeaderController::class, 'logs']);
     Router::post('/admin/owners/{id}/toggle', [SupremeLeaderController::class, 'toggleOwnerStatus']);
+    Router::post('/admin/gyms/{id}/plan', [SupremeLeaderController::class, 'updatePlan']);
 });
 
 // ==========================================
@@ -83,6 +85,12 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware('train
 
     Router::get('/trainer/progress', [TrainerController::class, 'progress']);
     Router::post('/trainer/progress', [TrainerController::class, 'storeProgress']);
+
+    // Attendance-first access for Trainers (no revenue/financial figures)
+    Router::get('/trainer/attendance', [AttendanceController::class, 'index']);
+    Router::post('/trainer/attendance/check-in', [AttendanceController::class, 'checkIn']);
+    Router::post('/trainer/attendance/check-out', [AttendanceController::class, 'checkOut']);
+    Router::post('/trainer/attendance/qr', [AttendanceController::class, 'qrScan']);
 });
 
 // ==========================================
@@ -114,15 +122,22 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware('membe
 });
 
 // ==========================================
-// 6. Owner & Staff Operational Routes
+// 6. Owner, Staff & Branch Manager Operational Routes
 // ==========================================
-Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware(['owner', 'staff'])]], function () {
+Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware(['owner', 'staff', 'branch_manager'])]], function () {
     // Command Center
     Router::get('/dashboard', [DashboardController::class, 'index']);
 
-    // Attendance & Daily Closing (Phase 13)
+    // Attendance & Daily Closing (Basic Manual + Advance QR)
     Router::get('/attendance', [AttendanceController::class, 'index']);
     Router::post('/attendance/check-in', [AttendanceController::class, 'checkIn']);
+    Router::post('/attendance/check-out', [AttendanceController::class, 'checkOut']);
+    Router::post('/attendance/qr', [AttendanceController::class, 'qrScan']);
+
+    // Multi-Branch Management (Advance Plan)
+    Router::get('/branches', [BranchController::class, 'index']);
+    Router::post('/branches/store', [BranchController::class, 'store']);
+    Router::post('/branches/{id}/update', [BranchController::class, 'update']);
 
     // Trainer Assignments & Roster (Phase C)
     Router::get('/trainers', [TrainerAssignmentController::class, 'index']);

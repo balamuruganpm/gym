@@ -20,9 +20,20 @@ class SupremeLeaderController extends Controller
 
         // 1. Database & Environment Health
         $dbVersion = Database::fetchOne("SELECT VERSION() as v")['v'] ?? 'Unknown';
-        $gymsCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `gyms`")['c'] ?? 0);
-        $usersCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `users`")['c'] ?? 0);
-        $membersCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `members`")['c'] ?? 0);
+        $targetGymId = (int) (company_info('gym_id') ?: 0);
+        $activeGym = $targetGymId > 0
+            ? Database::fetchOne("SELECT * FROM `gyms` WHERE `id` = :id LIMIT 1", [':id' => $targetGymId])
+            : null;
+        if (!$activeGym) {
+            $activeGym = Database::fetchOne("SELECT * FROM `gyms` ORDER BY id ASC LIMIT 1");
+        }
+        $gyms = $activeGym ? [$activeGym] : [];
+        $activeGymId = (int) ($activeGym['id'] ?? 0);
+
+        $gymsCount = $activeGym ? 1 : 0;
+        $usersCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `gym_users` WHERE `gym_id` = :g", [':g' => $activeGymId])['c'] ?? 0);
+        $membersCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `members` WHERE `gym_id` = :g AND `is_archived` = 0", [':g' => $activeGymId])['c'] ?? 0);
+        $branchesCount = (int) (Database::fetchOne("SELECT COUNT(*) as c FROM `branches` WHERE `gym_id` = :g AND `status` = 'active'", [':g' => $activeGymId])['c'] ?? 1);
 
         // 2. Storage & Logs Status
         $logFiles = Logger::getLogFiles();
@@ -30,9 +41,6 @@ class SupremeLeaderController extends Controller
 
         // 3. Recent Security Events
         $recentSecLogs = Logger::readLog('security-' . date('Y-m-d') . '.log', 15);
-
-        // 4. Gyms list for Support Context or Inspection
-        $gyms = Database::fetchAll("SELECT * FROM `gyms` ORDER BY id ASC");
 
         // 5. Disk storage availability
         $diskFree = @disk_free_space(__DIR__);
@@ -52,6 +60,8 @@ class SupremeLeaderController extends Controller
             'gymsCount' => $gymsCount,
             'usersCount' => $usersCount,
             'membersCount' => $membersCount,
+            'branchesCount' => $branchesCount,
+            'activeGym' => $activeGym,
             'logFiles' => $logFiles,
             'totalLogSize' => round($totalLogSize / 1024, 2) . ' KB',
             'recentSecLogs' => $recentSecLogs,
@@ -64,7 +74,10 @@ class SupremeLeaderController extends Controller
      */
     public function showProvisionOwner(): string
     {
-        $gyms = Database::fetchAll("SELECT id, name, slug, email FROM `gyms` WHERE `status` = 'active' ORDER BY id ASC");
+        $targetGymId = (int) (company_info('gym_id') ?: 0);
+        $gyms = $targetGymId > 0
+            ? Database::fetchAll("SELECT id, name, slug, email FROM `gyms` WHERE `id` = :id AND `status` = 'active' LIMIT 1", [':id' => $targetGymId])
+            : Database::fetchAll("SELECT id, name, slug, email FROM `gyms` WHERE `status` = 'active' ORDER BY id ASC LIMIT 1");
 
         return $this->view('admin.provision_owner', [
             'pageTitle' => 'Provision Gym Owner - GymFlow Platform',
@@ -218,15 +231,20 @@ class SupremeLeaderController extends Controller
             'currency_symbol' => $gym['currency_symbol'] ?? '₹',
             'currency_code' => $gym['currency_code'] ?? 'INR',
             'timezone' => $gym['timezone'] ?? 'Asia/Kolkata',
+            'plan_tier' => $gym['plan_tier'] ?? 'basic',
+            'max_branches' => (int) ($gym['max_branches'] ?? 1),
+            'qr_attendance_enabled' => (int) ($gym['qr_attendance_enabled'] ?? 0),
+            'branch_manager_enabled' => (int) ($gym['branch_manager_enabled'] ?? 0),
         ]);
 
         // Audit Log
         Database::query("
             INSERT INTO `audit_logs` (`gym_id`, `user_id`, `action`, `entity_type`, `entity_id`, `details`, `created_at`)
-            VALUES (:gym_id, :user_id, 'support_mode_entered', 'gym', :gym_id, :details, NOW())
+            VALUES (:gym_id, :user_id, 'support_mode_entered', 'gym', :entity_id, :details, NOW())
         ", [
             ':gym_id' => $gym['id'],
             ':user_id' => $adminId,
+            ':entity_id' => $gym['id'],
             ':details' => json_encode(['reason' => $reason]),
         ]);
 
@@ -255,10 +273,11 @@ class SupremeLeaderController extends Controller
         if ($supportedGymId) {
             Database::query("
                 INSERT INTO `audit_logs` (`gym_id`, `user_id`, `action`, `entity_type`, `entity_id`, `details`, `created_at`)
-                VALUES (:gym_id, :user_id, 'support_mode_exited', 'gym', :gym_id, :details, NOW())
+                VALUES (:gym_id, :user_id, 'support_mode_exited', 'gym', :entity_id, :details, NOW())
             ", [
                 ':gym_id' => $supportedGymId,
                 ':user_id' => $adminId,
+                ':entity_id' => $supportedGymId,
                 ':details' => json_encode(['action' => 'exit_support']),
             ]);
 
@@ -351,5 +370,78 @@ class SupremeLeaderController extends Controller
         ]);
 
         $this->redirect('admin/system', ['success' => "Owner account {$user['name']} is now {$newStatus}."]);
+    }
+
+    /**
+     * Super Admin control to switch a gym between Basic Plan and Advance Plan
+     * and configure branch limits / QR attendance / Branch Manager role.
+     */
+    public function updatePlan(string $id): void
+    {
+        $gymId = (int) $id;
+        $adminId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+
+        $gym = Database::fetchOne("SELECT * FROM `gyms` WHERE `id` = :id LIMIT 1", [':id' => $gymId]);
+        if (!$gym) {
+            $this->redirect('admin/system', ['error' => 'Gym not found.']);
+            return;
+        }
+
+        $planTier = strtolower(trim((string) ($_POST['plan_tier'] ?? 'basic')));
+        if (!in_array($planTier, ['basic', 'advance'], true)) {
+            $this->back(['error' => 'Invalid plan tier selected.']);
+            return;
+        }
+
+        $isAdvance = $planTier === 'advance';
+        $maxBranches = $isAdvance ? max(2, (int) ($_POST['max_branches'] ?? 5)) : 1;
+        $qrEnabled = $isAdvance ? 1 : 0;
+        $bmEnabled = $isAdvance ? 1 : 0;
+
+        Database::transaction(function (\PDO $pdo) use ($gymId, $adminId, $gym, $planTier, $maxBranches, $qrEnabled, $bmEnabled) {
+            $pdo->prepare("
+                UPDATE `gyms`
+                SET `plan_tier` = :tier,
+                    `max_branches` = :max_b,
+                    `qr_attendance_enabled` = :qr,
+                    `branch_manager_enabled` = :bm,
+                    `updated_at` = NOW()
+                WHERE `id` = :id
+            ")->execute([
+                ':tier' => $planTier,
+                ':max_b' => $maxBranches,
+                ':qr' => $qrEnabled,
+                ':bm' => $bmEnabled,
+                ':id' => $gymId,
+            ]);
+
+            $pdo->prepare("
+                INSERT INTO `audit_logs` (`gym_id`, `user_id`, `action`, `entity_type`, `entity_id`, `details`, `created_at`)
+                VALUES (:gym_id, :admin, 'gym_plan_updated', 'gym', :entity_id, :details, NOW())
+            ")->execute([
+                ':gym_id' => $gymId,
+                ':admin' => $adminId,
+                ':entity_id' => $gymId,
+                ':details' => json_encode([
+                    'old_plan_tier' => $gym['plan_tier'] ?? 'basic',
+                    'new_plan_tier' => $planTier,
+                    'max_branches' => $maxBranches,
+                    'qr_attendance_enabled' => $qrEnabled,
+                    'branch_manager_enabled' => $bmEnabled,
+                ]),
+            ]);
+        });
+
+        \App\Services\PlanEntitlement::syncSession($gymId);
+
+        Logger::security("Gym plan updated by SupremeLeader", [
+            'admin_id' => $adminId,
+            'gym_id' => $gymId,
+            'plan_tier' => $planTier,
+            'max_branches' => $maxBranches,
+        ]);
+
+        $label = $isAdvance ? 'Advance Plan (Multi-Branch)' : 'Basic Plan (Single Branch)';
+        $this->redirect('admin/system', ['success' => "{$gym['name']} is now on {$label}."]);
     }
 }
