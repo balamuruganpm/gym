@@ -400,7 +400,7 @@ class Logger
             } else {
                 if (function_exists('view')) {
                     try {
-                        echo view('errors.404', ['message' => 'A system error occurred. Request ID: ' . self::getRequestId()]);
+                        echo view('errors.500', ['message' => 'A system error occurred. Request ID: ' . self::getRequestId()]);
                         exit;
                     } catch (\Throwable) {
                         // Fallback

@@ -628,74 +628,118 @@ a:hover {
   transform: scale(1.08);
 }
 
-/* Auth Layout Styles */
+/* Auth Layout Styles (Minimalist Split Hero + Overlapping White Panel) */
+.gf-auth-body {
+  background: #1c1917;
+  margin: 0;
+}
+
 .gf-auth-wrapper {
   display: flex;
   min-height: 100vh;
+  background: #1c1917;
 }
 
 .gf-auth-banner {
-  flex: 1.1;
-  background: linear-gradient(135deg, #090d16 0%, #0f172a 100%);
+  flex: 1;
+  background: radial-gradient(circle at 50% 35%, #292524 0%, #1c1917 65%, #141210 100%);
   color: #fff;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 48px;
+  padding: 36px 44px;
   position: relative;
   overflow: hidden;
 }
 
-.gf-auth-banner::before {
-  content: '';
-  position: absolute;
-  top: -20%;
-  left: -20%;
-  width: 80%;
-  height: 80%;
-  background: radial-gradient(circle, rgba(220, 38, 38, 0.22) 0%, transparent 70%);
-  filter: blur(60px);
-  pointer-events: none;
+.gf-auth-phone-preview {
+  width: 270px;
+  background: #ffffff;
+  border-radius: 28px;
+  border: 6px solid #292524;
+  box-shadow: 0 30px 70px -15px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  padding-top: 10px;
+}
+
+.gf-auth-phone-notch {
+  width: 72px;
+  height: 16px;
+  background: #1c1917;
+  border-radius: 9999px;
+  margin: 0 auto 6px auto;
 }
 
 .gf-auth-form-side {
-  flex: 0.9;
-  background: #f8fafc;
+  flex: 1.05;
+  background: #ffffff;
+  border-radius: 28px 0 0 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 32px 48px;
+  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.25);
+}
+
+.gf-auth-top-bar,
+.gf-auth-bottom-bar {
+  width: 100%;
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 48px 36px;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #94a3b8;
 }
 
 .gf-auth-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 390px;
+  background: transparent;
+  padding: 24px 0;
+}
+
+.gf-auth-input {
+  height: 50px;
+  padding: 0 18px;
+  font-size: 14.5px;
+  color: #0f172a;
   background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  border-radius: 22px;
-  padding: 36px 32px;
-  box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.08), 0 4px 16px -4px rgba(15, 23, 42, 0.04);
-}
-
-.gf-auth-pill {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(10px);
-}
-
-.gf-auth-feature-tile {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid #e2e8f0;
   border-radius: 14px;
-  padding: 14px 16px;
-  height: 100%;
-  backdrop-filter: blur(10px);
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.gf-auth-feature-tile:hover {
-  transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.07);
+.gf-auth-input:focus {
+  outline: none;
+  border-color: #ea580c;
+  box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.14);
+}
+
+.gf-auth-submit {
+  height: 50px;
+  border: none;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #f97316 0%, #ef4444 50%, #ec4899 100%);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 12px 28px -6px rgba(239, 68, 68, 0.42);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.gf-auth-submit:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 16px 32px -6px rgba(239, 68, 68, 0.5);
+}
+
+.gf-auth-submit:active {
+  transform: scale(0.99);
 }
 
 .gf-form-control:-webkit-autofill,
@@ -774,28 +818,26 @@ a:hover {
   }
   .gf-auth-banner {
     flex: none;
-    padding: 28px 20px;
+    padding: 24px 20px;
   }
   .gf-auth-form-side {
     flex: 1;
-    padding: 28px 20px;
+    border-radius: 28px 28px 0 0;
+    padding: 28px 24px;
   }
 }
 
 @media (max-width: 767px) {
-  .gf-auth-banner .my-5 {
-    margin-top: 1rem !important;
+  .gf-auth-phone-preview,
+  .gf-auth-banner .my-4 {
+    margin-top: 0.5rem !important;
     margin-bottom: 0.5rem !important;
-    padding-top: 0.5rem !important;
-    padding-bottom: 0.5rem !important;
   }
-  .gf-auth-banner .gf-auth-features,
-  .gf-auth-banner .pt-4 {
+  .gf-auth-phone-preview {
     display: none !important;
   }
   .gf-auth-card {
-    padding: 28px 22px;
-    border-radius: 18px;
+    padding: 16px 0;
   }
   .gf-gym-badge {
     max-width: 170px;

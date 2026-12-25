@@ -11,8 +11,8 @@ declare(strict_types=1);
  * - Backup login, log prefix, and backup filename prefix
  */
 return [
-    // Single Operational Gym ID in `gyms` table (one deployment = one gym)
-    'gym_id' => (int) ($_ENV['OPERATIONAL_GYM_ID'] ?? 6),
+    // Single Operational Gym ID in `gyms` table (0 = auto-resolve active gym; set > 0 to lock to one gym ID)
+    'gym_id' => (int) ($_ENV['OPERATIONAL_GYM_ID'] ?? 0),
 
     // White-Label Platform / Brand Identity
     'brand_name' => 'G7 Gym OS',

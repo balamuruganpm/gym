@@ -83,6 +83,19 @@ class Config
         }
     }
 
+    public static function isProduction(): bool
+    {
+        $env = strtolower((string) self::get('app.env', $_ENV['APP_ENV'] ?? 'development'));
+        if ($env === 'production') {
+            return true;
+        }
+        $httpHost = strtolower(explode(':', (string) ($_SERVER['HTTP_HOST'] ?? ''))[0]);
+        return $httpHost !== ''
+            && !in_array($httpHost, ['localhost', '127.0.0.1', '::1'], true)
+            && !str_ends_with($httpHost, '.test')
+            && !str_ends_with($httpHost, '.local');
+    }
+
     public static function get(string $key, mixed $default = null): mixed
     {
         $parts = explode('.', $key);
