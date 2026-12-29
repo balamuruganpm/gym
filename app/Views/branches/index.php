@@ -1,15 +1,55 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
     <div>
-        <h2 class="fw-bold mb-1">Branches</h2>
+        <h2 class="fw-bold mb-1">Multi-Branch Management</h2>
         <p class="text-muted small mb-0">
-            Manage gym locations, capacity, and status (<?= count($branches) ?> / <?= (int) ($entitlements['max_branches'] ?? 2) ?> used).
+            Combined &amp; branch-wise overview (<?= count($branches) ?> / <?= (int) ($entitlements['max_branches'] ?? 2) ?> branches active).
         </p>
     </div>
-    <?php if (is_owner() || is_supreme_leader()): ?>
-        <button type="button" class="btn gf-btn-primary" data-bs-toggle="modal" data-bs-target="#addBranchModal">
-            <i class="bi bi-building-add me-1"></i> Add Branch
-        </button>
-    <?php endif; ?>
+    <div class="d-flex gap-2">
+        <a href="<?= url('dashboard?branch_id=0') ?>" class="btn gf-btn-outline">
+            <i class="bi bi-grid me-1"></i> Combined Dashboard
+        </a>
+        <?php if (is_owner() || is_supreme_leader()): ?>
+            <button type="button" class="btn gf-btn-primary" data-bs-toggle="modal" data-bs-target="#addBranchModal">
+                <i class="bi bi-building-add me-1"></i> Add Branch
+            </button>
+        <?php endif; ?>
+    </div>
+</div>
+
+<?php
+$currency = current_gym()['currency_symbol'] ?? '₹';
+$combinedMembers = array_sum(array_map(fn($x) => (int) ($x['member_count'] ?? 0), $branches));
+$combinedTrainers = array_sum(array_map(fn($x) => (int) ($x['trainer_count'] ?? 0), $branches));
+$combinedCheckins = array_sum(array_map(fn($x) => (int) ($x['today_checkins'] ?? 0), $branches));
+$combinedRev = array_sum(array_map(fn($x) => (float) ($x['month_revenue'] ?? 0), $branches));
+?>
+<!-- Combined Multi-Branch KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="gf-card p-3 d-flex align-items-center gap-3">
+            <div class="gf-metric-icon blue" style="width: 40px; height: 40px; font-size: 17px;"><i class="bi bi-buildings"></i></div>
+            <div><div class="text-muted small fw-semibold">Active Branches</div><div class="h4 fw-bold mb-0 tabular-nums"><?= count($branches) ?></div></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="gf-card p-3 d-flex align-items-center gap-3">
+            <div class="gf-metric-icon purple" style="width: 40px; height: 40px; font-size: 17px;"><i class="bi bi-people"></i></div>
+            <div><div class="text-muted small fw-semibold">Combined Members</div><div class="h4 fw-bold mb-0 tabular-nums"><?= $combinedMembers ?></div></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="gf-card p-3 d-flex align-items-center gap-3">
+            <div class="gf-metric-icon green" style="width: 40px; height: 40px; font-size: 17px;"><i class="bi bi-box-arrow-in-right"></i></div>
+            <div><div class="text-muted small fw-semibold">Today Check-Ins</div><div class="h4 fw-bold mb-0 tabular-nums"><?= $combinedCheckins ?></div></div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="gf-card p-3 d-flex align-items-center gap-3">
+            <div class="gf-metric-icon green" style="width: 40px; height: 40px; font-size: 17px;"><i class="bi bi-currency-rupee"></i></div>
+            <div><div class="text-muted small fw-semibold">Combined Revenue</div><div class="h4 fw-bold mb-0 tabular-nums"><?= format_currency($combinedRev, $currency) ?></div></div>
+        </div>
+    </div>
 </div>
 
 <div class="row g-3 mb-4">
@@ -53,6 +93,18 @@
                             <div class="p-2 rounded-3 text-center" style="background: #f8fafc; border: var(--gf-border);">
                                 <div class="fw-bold text-dark fs-5 tabular-nums"><?= (int) $b['trainer_count'] ?></div>
                                 <div class="text-muted" style="font-size: 11px;">Trainers</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-2 rounded-3 text-center" style="background: #ecfdf5; border: 1px solid #a7f3d0;">
+                                <div class="fw-bold text-success small tabular-nums"><?= format_currency((float) ($b['month_revenue'] ?? 0), $currency) ?></div>
+                                <div class="text-muted" style="font-size: 11px;">Month Revenue</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-2 rounded-3 text-center" style="background: #eff6ff; border: 1px solid #bfdbfe;">
+                                <div class="fw-bold text-primary small tabular-nums"><?= (int) ($b['today_checkins'] ?? 0) ?></div>
+                                <div class="text-muted" style="font-size: 11px;">Check-Ins Today</div>
                             </div>
                         </div>
                     </div>

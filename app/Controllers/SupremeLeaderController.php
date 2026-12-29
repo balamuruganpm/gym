@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Services\BackupService;
 use App\Services\Database;
 use App\Services\Logger;
 use App\Services\Session;
+use App\Services\UserActivityLogger;
 use App\Validators\Validator;
 
 class SupremeLeaderController extends Controller
@@ -43,10 +45,36 @@ class SupremeLeaderController extends Controller
         $logFiles = Logger::getLogFiles();
         $totalLogSize = array_sum(array_column($logFiles, 'size'));
 
-        // 3. Recent Security Events
+        // 3. Recent Security Events & User Login/Logout JSON Activity
         $recentSecLogs = Logger::readLog('security-' . date('Y-m-d') . '.log', 15);
+        $activityLogs = UserActivityLogger::getRecentActivity(50);
+        $monthlyBackups = BackupService::listMonthlyBackups();
 
-        // 5. Disk storage availability
+        // 4. All Users in Single-Gym Installation
+        $allUsers = Database::fetchAll("
+            SELECT u.id, u.name, u.email, u.phone, u.status, u.is_supreme_leader, u.last_login_at,
+                   gu.role, gu.is_active, gu.can_register_members, b.name AS branch_name
+            FROM `users` u
+            LEFT JOIN `gym_users` gu ON gu.user_id = u.id AND gu.gym_id = :g
+            LEFT JOIN `branches` b ON b.id = gu.branch_id
+            ORDER BY u.is_supreme_leader DESC, gu.role ASC, u.id ASC
+        ", [':g' => $activeGymId]);
+
+        // 5. All Database Tables Summary
+        $dbTables = [];
+        try {
+            $dbTables = Database::fetchAll("
+                SELECT TABLE_NAME AS table_name, TABLE_ROWS AS approx_rows,
+                       ROUND((DATA_LENGTH + INDEX_LENGTH) / 1024, 1) AS size_kb
+                FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE()
+                ORDER BY TABLE_NAME ASC
+            ");
+        } catch (\Throwable $e) {
+            $dbTables = [];
+        }
+
+        // 6. Disk storage availability
         $diskFree = @disk_free_space(__DIR__);
         $diskTotal = @disk_total_space(__DIR__);
         $diskFreeFormatted = $diskFree !== false ? round($diskFree / (1024 * 1024 * 1024), 2) . ' GB' : 'Available';
@@ -69,7 +97,11 @@ class SupremeLeaderController extends Controller
             'logFiles' => $logFiles,
             'totalLogSize' => round($totalLogSize / 1024, 2) . ' KB',
             'recentSecLogs' => $recentSecLogs,
+            'activityLogs' => $activityLogs,
+            'monthlyBackups' => $monthlyBackups,
+            'allUsers' => $allUsers,
             'gyms' => $gyms,
+            'dbTables' => $dbTables,
         ]);
     }
 
@@ -447,5 +479,70 @@ class SupremeLeaderController extends Controller
 
         $label = $isAdvance ? 'Advance Plan (Multi-Branch)' : 'Basic Plan (Single Branch)';
         $this->redirect('admin/system', ['success' => "{$gym['name']} is now on {$label}."]);
+    }
+
+    public function runMonthlyBackup(): void
+    {
+        $gymId = (int) (company_info('gym_id') ?: 0);
+        if ($gymId <= 0) {
+            $row = Database::fetchOne("SELECT `id` FROM `gyms` ORDER BY `id` ASC LIMIT 1");
+            $gymId = (int) ($row['id'] ?? 0);
+        }
+
+        try {
+            $res = BackupService::runMonthlyBackup(true, $gymId ?: null);
+            $emails = array_column($res['emailed_to'] ?? [], 'email');
+            $mailNote = !empty($emails) ? ' & dispatched to: ' . implode(', ', $emails) : ' (no active owner email found)';
+            $this->redirect('admin/system', ['success' => "Monthly backup saved: {$res['filename']}{$mailNote}."]);
+        } catch (\Throwable $e) {
+            $this->redirect('admin/system', ['error' => 'Monthly backup failed: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Database Tables Inspector for SupremeLeader verification & testing.
+     */
+    public function database(): string
+    {
+        $tables = Database::fetchAll("
+            SELECT TABLE_NAME AS table_name, TABLE_ROWS AS approx_rows,
+                   ROUND((DATA_LENGTH + INDEX_LENGTH) / 1024, 1) AS size_kb
+            FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA = DATABASE()
+            ORDER BY TABLE_NAME ASC
+        ");
+
+        $tableNames = array_column($tables, 'table_name');
+        $requestedTable = (string) ($_GET['table'] ?? ($tableNames[0] ?? ''));
+        $selectedTable = in_array($requestedTable, $tableNames, true) ? $requestedTable : ($tableNames[0] ?? '');
+
+        $columns = [];
+        $rows = [];
+        $exactCount = 0;
+        $maskedFields = ['password_hash', 'password', 'razorpay_key_secret', 'key_secret', 'secret_token'];
+
+        if ($selectedTable !== '') {
+            $quoted = '`' . str_replace('`', '', $selectedTable) . '`';
+            $columns = Database::fetchAll("SHOW COLUMNS FROM {$quoted}");
+            $exactCount = (int) (Database::fetchOne("SELECT COUNT(*) AS c FROM {$quoted}")['c'] ?? 0);
+            $rows = Database::fetchAll("SELECT * FROM {$quoted} ORDER BY 1 DESC LIMIT 50");
+            foreach ($rows as &$r) {
+                foreach ($maskedFields as $mf) {
+                    if (array_key_exists($mf, $r) && $r[$mf] !== null && $r[$mf] !== '') {
+                        $r[$mf] = '•••••••• (masked)';
+                    }
+                }
+            }
+            unset($r);
+        }
+
+        return $this->view('admin.database', [
+            'pageTitle' => 'Database Inspector - SupremeLeader Console',
+            'tables' => $tables,
+            'selectedTable' => $selectedTable,
+            'columns' => $columns,
+            'rows' => $rows,
+            'exactCount' => $exactCount,
+        ]);
     }
 }

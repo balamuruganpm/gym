@@ -23,7 +23,9 @@ class BranchController extends Controller
         $branches = Database::fetchAll("
             SELECT b.*,
                    (SELECT COUNT(*) FROM `members` m WHERE m.branch_id = b.id AND m.gym_id = b.gym_id AND m.is_archived = 0) AS member_count,
-                   (SELECT COUNT(*) FROM `gym_users` gu WHERE gu.branch_id = b.id AND gu.gym_id = b.gym_id AND gu.role = 'trainer' AND gu.is_active = 1) AS trainer_count
+                   (SELECT COUNT(*) FROM `gym_users` gu WHERE gu.branch_id = b.id AND gu.gym_id = b.gym_id AND gu.role = 'trainer' AND gu.is_active = 1) AS trainer_count,
+                   (SELECT COUNT(*) FROM `member_attendances` a WHERE a.branch_id = b.id AND a.gym_id = b.gym_id AND a.check_in_date = CURRENT_DATE()) AS today_checkins,
+                   (SELECT COALESCE(SUM(p.amount), 0) FROM `payments` p WHERE p.branch_id = b.id AND p.gym_id = b.gym_id AND p.status = 'paid' AND MONTH(p.payment_date) = MONTH(CURRENT_DATE()) AND YEAR(p.payment_date) = YEAR(CURRENT_DATE())) AS month_revenue
             FROM `branches` b
             WHERE b.gym_id = :g
             ORDER BY b.is_default DESC, b.id ASC

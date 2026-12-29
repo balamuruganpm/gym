@@ -41,6 +41,25 @@ class Session
         }
         self::$started = true;
 
+        // Session hijacking & idle-timeout guard (web requests only)
+        if (PHP_SAPI !== 'cli') {
+            $uaHash = hash('sha256', (string) ($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'));
+            $now = time();
+            if (!empty($_SESSION['_ua_hash']) && !hash_equals((string) $_SESSION['_ua_hash'], $uaHash)) {
+                session_unset();
+                session_destroy();
+                @session_start();
+                session_regenerate_id(true);
+            } elseif (!empty($_SESSION['_last_activity']) && ($now - (int) $_SESSION['_last_activity']) > $lifetime) {
+                session_unset();
+                session_destroy();
+                @session_start();
+                session_regenerate_id(true);
+            }
+            $_SESSION['_ua_hash'] = $uaHash;
+            $_SESSION['_last_activity'] = $now;
+        }
+
         // Age old input & flash data
         self::ageFlashData();
     }

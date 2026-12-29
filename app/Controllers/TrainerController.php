@@ -57,8 +57,20 @@ class TrainerController extends Controller
             LIMIT 4
         ", [':trainer_id' => $userId, ':gym_id' => $gymId]);
 
+        // Trainer's own daily check-in/check-out
+        $myAttendance = null;
+        try {
+            $myAttendance = Database::fetchOne("
+                SELECT * FROM `trainer_attendances`
+                WHERE `gym_id` = :g AND `trainer_user_id` = :u AND `work_date` = CURRENT_DATE()
+                LIMIT 1
+            ", [':g' => $gymId, ':u' => $userId]);
+        } catch (\Throwable $e) {
+            $myAttendance = null;
+        }
+
         return $this->view('trainer.dashboard', [
-            'pageTitle' => 'Trainer Workspace - GymFlow',
+            'pageTitle' => 'Trainer Workspace - ' . company_info('brand_name', 'G7 Gym OS'),
             'user' => $user,
             'gym' => $gym,
             'assignedCount' => $assignedCount,
@@ -67,6 +79,7 @@ class TrainerController extends Controller
             'todaySessions' => $todaySessions,
             'upcomingSessions' => $upcomingSessions,
             'recentProgress' => $recentProgress,
+            'myAttendance' => $myAttendance,
         ]);
     }
 
@@ -317,5 +330,149 @@ class TrainerController extends Controller
         } catch (\Throwable $e) {
             $this->back(['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Register a new member (only when Owner enabled `can_register_members`).
+     */
+    public function createMember(): string
+    {
+        if (!trainer_can_register_members()) {
+            $this->redirect('trainer/dashboard', ['error' => 'Member registration is disabled for your trainer account.']);
+        }
+
+        $gymId = (int) (Session::get('gym_id') ?? Session::get('gym')['id'] ?? 0);
+        $plans = Database::fetchAll("SELECT `id`, `name`, `price`, `duration_value`, `duration_type` FROM `membership_plans` WHERE `gym_id` = :g AND `is_active` = 1 ORDER BY `price` ASC", [':g' => $gymId]);
+
+        return $this->view('trainer.create_member', [
+            'pageTitle' => 'Add New Member - Trainer Portal',
+            'plans' => $plans,
+        ]);
+    }
+
+    public function storeMember(): void
+    {
+        if (!trainer_can_register_members()) {
+            $this->redirect('trainer/dashboard', ['error' => 'Member registration is disabled for your trainer account.']);
+        }
+
+        $userId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+        $gymId = (int) (Session::get('gym_id') ?? Session::get('gym')['id'] ?? 0);
+        $branchId = (int) (Session::get('user_branch_id') ?: \App\Services\BranchService::getDefaultBranchId($gymId));
+
+        $validator = Validator::make($_POST, [
+            'first_name' => 'required|min:2|max:80',
+            'phone' => 'required|min:6|max:25',
+        ]);
+
+        if ($validator->fails()) {
+            $this->back(['errors' => $validator->errors()]);
+        }
+
+        $firstName = trim((string) $_POST['first_name']);
+        $lastName = !empty($_POST['last_name']) ? trim((string) $_POST['last_name']) : null;
+        $phone = trim((string) $_POST['phone']);
+        $email = !empty($_POST['email']) ? strtolower(trim((string) $_POST['email'])) : null;
+        $gender = in_array(($_POST['gender'] ?? ''), ['male', 'female', 'other'], true) ? $_POST['gender'] : null;
+
+        try {
+            $memberId = Database::transaction(function (\PDO $pdo) use ($gymId, $branchId, $userId, $firstName, $lastName, $phone, $email, $gender) {
+                $nextNum = (int) $pdo->query("SELECT COUNT(*) FROM `members` WHERE `gym_id` = " . (int) $gymId)->fetchColumn() + 1;
+                $memberNumber = 'G7-' . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
+                $qrToken = 'G7M-' . $gymId . '-' . strtoupper(bin2hex(random_bytes(5)));
+
+                $stmt = $pdo->prepare("
+                    INSERT INTO `members` (`gym_id`, `branch_id`, `member_number`, `qr_token`, `first_name`, `last_name`, `phone`, `email`, `gender`, `is_archived`, `created_at`)
+                    VALUES (:g, :b, :num, :qr, :fn, :ln, :ph, :em, :gen, 0, NOW())
+                ");
+                $stmt->execute([
+                    ':g' => $gymId,
+                    ':b' => $branchId,
+                    ':num' => $memberNumber,
+                    ':qr' => $qrToken,
+                    ':fn' => $firstName,
+                    ':ln' => $lastName,
+                    ':ph' => $phone,
+                    ':em' => $email,
+                    ':gen' => $gender,
+                ]);
+                $mId = (int) $pdo->lastInsertId();
+
+                // Auto-assign to this trainer
+                $pdo->prepare("
+                    INSERT INTO `trainer_member_assignments` (`gym_id`, `trainer_user_id`, `member_id`, `status`, `assigned_by_user_id`, `assigned_at`, `created_at`)
+                    VALUES (:g, :t, :m, 'active', :t2, NOW(), NOW())
+                ")->execute([':g' => $gymId, ':t' => $userId, ':m' => $mId, ':t2' => $userId]);
+
+                $pdo->prepare("
+                    INSERT INTO `audit_logs` (`gym_id`, `user_id`, `action`, `entity_type`, `entity_id`, `details`, `created_at`)
+                    VALUES (:g, :u, 'member.created_by_trainer', 'member', :m, :d, NOW())
+                ")->execute([
+                    ':g' => $gymId,
+                    ':u' => $userId,
+                    ':m' => $mId,
+                    ':d' => json_encode(['member_number' => $memberNumber, 'name' => trim($firstName . ' ' . ($lastName ?? ''))]),
+                ]);
+
+                return $mId;
+            });
+
+            $this->redirect('trainer/members', ['success' => "Member registered successfully (#{$memberId})!"]);
+        } catch (\Throwable $e) {
+            $this->back(['error' => 'Failed to register member: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Trainer self Check-In for today.
+     */
+    public function selfCheckIn(): void
+    {
+        $userId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+        $gymId = (int) (Session::get('gym_id') ?? Session::get('gym')['id'] ?? 0);
+        $branchId = Session::get('user_branch_id') ? (int) Session::get('user_branch_id') : null;
+
+        $existing = Database::fetchOne(
+            "SELECT `id` FROM `trainer_attendances` WHERE `gym_id` = :g AND `trainer_user_id` = :u AND `work_date` = CURRENT_DATE() LIMIT 1",
+            [':g' => $gymId, ':u' => $userId]
+        );
+        if ($existing) {
+            $this->redirect('trainer/dashboard', ['error' => 'You have already checked in today.']);
+        }
+
+        Database::query("
+            INSERT INTO `trainer_attendances` (`gym_id`, `branch_id`, `trainer_user_id`, `work_date`, `check_in_time`, `status`)
+            VALUES (:g, :b, :u, CURRENT_DATE(), NOW(), 'checked_in')
+        ", [':g' => $gymId, ':b' => $branchId, ':u' => $userId]);
+
+        $this->redirect('trainer/dashboard', ['success' => 'Checked in for today!']);
+    }
+
+    /**
+     * Trainer self Check-Out for today.
+     */
+    public function selfCheckOut(): void
+    {
+        $userId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+        $gymId = (int) (Session::get('gym_id') ?? Session::get('gym')['id'] ?? 0);
+
+        $existing = Database::fetchOne(
+            "SELECT `id`, `status` FROM `trainer_attendances` WHERE `gym_id` = :g AND `trainer_user_id` = :u AND `work_date` = CURRENT_DATE() LIMIT 1",
+            [':g' => $gymId, ':u' => $userId]
+        );
+        if (!$existing) {
+            $this->redirect('trainer/dashboard', ['error' => 'Please check in first before checking out.']);
+        }
+        if (($existing['status'] ?? '') === 'checked_out') {
+            $this->redirect('trainer/dashboard', ['error' => 'You have already checked out today.']);
+        }
+
+        Database::query("
+            UPDATE `trainer_attendances`
+            SET `check_out_time` = NOW(), `status` = 'checked_out'
+            WHERE `id` = :id AND `gym_id` = :g
+        ", [':id' => (int) $existing['id'], ':g' => $gymId]);
+
+        $this->redirect('trainer/dashboard', ['success' => 'Checked out for today!']);
     }
 }

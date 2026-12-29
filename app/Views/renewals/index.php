@@ -21,6 +21,28 @@
 <!-- Flash Alerts -->
 <?= render_component('alert') ?>
 
+<!-- Summary KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="gf-card p-3 d-flex align-items-center gap-3">
+            <div class="gf-metric-icon amber" style="width: 42px; height: 42px; font-size: 18px;"><i class="bi bi-calendar-event"></i></div>
+            <div><div class="text-muted small fw-semibold">Expiring Soon</div><div class="h4 fw-bold mb-0 tabular-nums"><?= (int) ($counts['expiring_7'] ?? 0) ?></div><div class="text-muted" style="font-size: 11px;">Next 7 Days</div></div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="gf-card p-3 d-flex align-items-center gap-3">
+            <div class="gf-metric-icon blue" style="width: 42px; height: 42px; font-size: 18px;"><i class="bi bi-clock-history"></i></div>
+            <div><div class="text-muted small fw-semibold">Due for Renewal</div><div class="h4 fw-bold mb-0 tabular-nums"><?= (int) ($counts['expiring_30'] ?? 0) ?></div><div class="text-muted" style="font-size: 11px;">Next 30 Days</div></div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="gf-card p-3 d-flex align-items-center gap-3">
+            <div class="gf-metric-icon rose" style="width: 42px; height: 42px; font-size: 18px;"><i class="bi bi-exclamation-triangle"></i></div>
+            <div><div class="text-muted small fw-semibold">Expired</div><div class="h4 fw-bold mb-0 tabular-nums"><?= (int) ($counts['expired'] ?? 0) ?></div><div class="text-muted" style="font-size: 11px;">Overdue renewals</div></div>
+        </div>
+    </div>
+</div>
+
 <!-- Filter Tabs -->
 <div class="d-flex flex-wrap gap-2 mb-4">
     <a href="<?= url('renewals?tab=expiring_7') ?>" class="btn btn-sm <?= $tab === 'expiring_7' ? 'gf-btn-primary shadow-sm' : 'btn-light border text-muted' ?> fw-semibold px-3 py-2 rounded-pill">

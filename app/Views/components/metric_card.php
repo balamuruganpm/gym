@@ -18,7 +18,7 @@ $toneClass = match ($colorKey) {
             <div class="text-muted fw-semibold text-uppercase" style="font-size: 11px; letter-spacing: 0.04em;">
                 <?= e((string) $heading) ?>
             </div>
-            <div class="fw-bold mt-1 text-truncate" style="font-size: 1.5rem; color: var(--gf-text-dark); line-height: 1.2;">
+            <div class="fw-bold mt-1" style="font-size: clamp(1.1rem, 1.35vw, 1.45rem); color: var(--gf-text-dark); line-height: 1.25; word-break: break-word;">
                 <?= e((string) ($value ?? '0')) ?>
             </div>
             <?php if (!empty($subtext)): ?>

@@ -53,7 +53,7 @@ $topbarSelectedBranch = (int) (\App\Services\Session::get('selected_branch_id') 
         <?php endif; ?>
 
         <div class="gf-gym-badge">
-            <div class="rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 24px; height: 24px; font-size: 11px; background: <?= $isAdvance ? '#2563eb' : '#dc2626' ?>;">
+            <div class="rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 24px; height: 24px; font-size: 11px; background: <?= user_role() === 'trainer' ? '#16a34a' : '#2563eb' ?>;">
                 <?php if ($isSupreme && !$isSupportMode): ?>
                     <i class="bi bi-shield-shaded"></i>
                 <?php elseif (user_role() === 'trainer'): ?>

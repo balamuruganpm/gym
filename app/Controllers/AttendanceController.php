@@ -33,6 +33,28 @@ class AttendanceController extends Controller
         $closingSummary = $isTrainer ? [] : AttendanceService::getDailyClosingSummary($gymId, $today, $branchId);
         $attendanceBase = $isTrainer ? 'trainer/attendance' : 'attendance';
 
+        $trainerAttendances = [];
+        if (!$isTrainer) {
+            try {
+                $taSql = "
+                    SELECT ta.*, u.`name` AS trainer_name, u.`email` AS trainer_email, b.`name` AS branch_name
+                    FROM `trainer_attendances` ta
+                    INNER JOIN `users` u ON u.`id` = ta.`trainer_user_id`
+                    LEFT JOIN `branches` b ON b.`id` = ta.`branch_id`
+                    WHERE ta.`gym_id` = :g AND ta.`work_date` = :d
+                ";
+                $taParams = [':g' => $gymId, ':d' => $today];
+                if ($branchId) {
+                    $taSql .= " AND ta.`branch_id` = :b";
+                    $taParams[':b'] = $branchId;
+                }
+                $taSql .= " ORDER BY ta.`check_in_time` DESC";
+                $trainerAttendances = Database::fetchAll($taSql, $taParams);
+            } catch (\Throwable $e) {
+                $trainerAttendances = [];
+            }
+        }
+
         $membersSql = "
             SELECT m.`id`, m.`member_number`, m.`qr_token`, m.`first_name`, m.`last_name`, m.`phone`, m.`branch_id`, b.`name` AS branch_name
             FROM `members` m
@@ -60,6 +82,7 @@ class AttendanceController extends Controller
             'today' => $today,
             'attendanceBase' => $attendanceBase,
             'isTrainer' => $isTrainer,
+            'trainerAttendances' => $trainerAttendances,
         ]);
     }
 

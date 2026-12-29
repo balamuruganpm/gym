@@ -116,6 +116,14 @@ class Router
                     }
                 }
 
+                // Enforce Read-Only Support Mode on state-changing routes (except exit-support & logout)
+                if ($routeMethod !== 'GET' && Policy::isReadOnlySupportMode() && !in_array($route['uri'], ['/admin/exit-support', '/logout'], true)) {
+                    http_response_code(403);
+                    Session::flash('error', 'Read-Only Support Mode: Mutations are disabled while inspecting a gym.');
+                    header('Location: ' . url('dashboard'));
+                    return;
+                }
+
                 // Execute middlewares
                 foreach ($route['middlewares'] as $middleware) {
                     $instance = is_object($middleware) ? $middleware : new $middleware();

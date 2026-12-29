@@ -53,6 +53,7 @@ final class PlanEntitlement
                 'trainer_management' => $isAdvance,
                 'finance_reports' => $isAdvance,
                 'branch_manager_role' => $isAdvance,
+                'automation' => $isAdvance,
             ],
         ];
     }
@@ -80,6 +81,7 @@ final class PlanEntitlement
                     'trainer_management' => false,
                     'finance_reports' => false,
                     'branch_manager_role' => false,
+                    'automation' => false,
                 ],
             ];
         }

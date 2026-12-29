@@ -159,6 +159,29 @@ if (!function_exists('company_info')) {
     }
 }
 
+if (!function_exists('trainer_can_register_members')) {
+    function trainer_can_register_members(): bool
+    {
+        if (user_role() !== 'trainer') {
+            return false;
+        }
+        $uid = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+        $gid = (int) (Session::get('gym_id') ?? 0);
+        if ($uid > 0 && $gid > 0) {
+            try {
+                $val = \App\Services\Database::query(
+                    "SELECT `can_register_members` FROM `gym_users` WHERE `user_id` = :u AND `gym_id` = :g LIMIT 1",
+                    [':u' => $uid, ':g' => $gid]
+                )->fetchColumn();
+                return (int) $val === 1;
+            } catch (\Throwable $e) {
+                return (bool) Session::get('user_can_register_members', false);
+            }
+        }
+        return (bool) Session::get('user_can_register_members', false);
+    }
+}
+
 if (!function_exists('e')) {
     function e(mixed $val): string
     {
@@ -208,5 +231,20 @@ if (!function_exists('asset')) {
     function asset(string $path): string
     {
         return url('assets/' . ltrim($path, '/'));
+    }
+}
+
+if (!function_exists('avatar_html')) {
+    function avatar_html(?string $photoUrl = null, string $alt = 'User', int $size = 38): string
+    {
+        $defaultUrl = asset('images/default-avatar.svg');
+        $src = ($photoUrl !== null && trim($photoUrl) !== '') ? $photoUrl : $defaultUrl;
+        $safeSrc = htmlspecialchars($src, ENT_QUOTES, 'UTF-8');
+        $safeDefault = htmlspecialchars($defaultUrl, ENT_QUOTES, 'UTF-8');
+        $safeAlt = htmlspecialchars($alt, ENT_QUOTES, 'UTF-8');
+        return '<img src="' . $safeSrc . '" alt="' . $safeAlt . '" '
+            . 'onerror="this.onerror=null;this.src=\'' . $safeDefault . '\';" '
+            . 'class="rounded-circle border flex-shrink-0" '
+            . 'style="width: ' . $size . 'px; height: ' . $size . 'px; object-fit: cover; background: #e2e8f0;">';
     }
 }

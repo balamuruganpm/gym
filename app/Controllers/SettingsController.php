@@ -26,7 +26,7 @@ class SettingsController extends Controller
         $razorpay = RazorpayService::getPublicConfig($gymId);
         $extraSettings = [];
         $rows = Database::fetchAll(
-            "SELECT `setting_key`, `setting_value` FROM `gym_settings` WHERE `gym_id` = :g AND `setting_key` IN ('gym_upi_id', 'auto_reminders_enabled')",
+            "SELECT `setting_key`, `setting_value` FROM `gym_settings` WHERE `gym_id` = :g AND `setting_key` IN ('gym_upi_id', 'auto_reminders_enabled', 'whatsapp_mode', 'whatsapp_business_phone', 'whatsapp_phone_number_id', 'whatsapp_api_token', 'whatsapp_reminder_template')",
             [':g' => $gymId]
         );
         foreach ($rows as $r) {
@@ -34,11 +34,18 @@ class SettingsController extends Controller
         }
 
         return $this->view('settings.index', [
-            'pageTitle' => 'Gym Settings & Preferences - GymFlow',
+            'pageTitle' => 'Gym Settings & Preferences - ' . company_info('brand_name', 'G7 Gym OS'),
             'gym' => $gym,
             'razorpay' => $razorpay,
             'gymUpiId' => $extraSettings['gym_upi_id'] ?? '',
             'autoRemindersEnabled' => ($extraSettings['auto_reminders_enabled'] ?? '1') !== '0',
+            'whatsappConfig' => [
+                'mode' => $extraSettings['whatsapp_mode'] ?? 'click_to_chat',
+                'business_phone' => $extraSettings['whatsapp_business_phone'] ?? '',
+                'phone_number_id' => $extraSettings['whatsapp_phone_number_id'] ?? '',
+                'has_token' => !empty($extraSettings['whatsapp_api_token']),
+                'template' => $extraSettings['whatsapp_reminder_template'] ?? 'Hi {name}, your membership at {gym_name} expires on {expiry_date}. Please renew to continue your workout streak!',
+            ],
         ]);
     }
 
@@ -111,6 +118,20 @@ class SettingsController extends Controller
             }
             $upsertSetting('gym_upi_id', trim((string) ($_POST['gym_upi_id'] ?? '')));
             $upsertSetting('auto_reminders_enabled', !empty($_POST['auto_reminders_enabled']) ? '1' : '0');
+
+            // Save WhatsApp Configuration (never overwrite API token with blank)
+            $waMode = in_array(($_POST['whatsapp_mode'] ?? ''), ['click_to_chat', 'cloud_api'], true) ? $_POST['whatsapp_mode'] : 'click_to_chat';
+            $upsertSetting('whatsapp_mode', $waMode);
+            $upsertSetting('whatsapp_business_phone', trim((string) ($_POST['whatsapp_business_phone'] ?? '')));
+            $upsertSetting('whatsapp_phone_number_id', trim((string) ($_POST['whatsapp_phone_number_id'] ?? '')));
+            $waToken = trim((string) ($_POST['whatsapp_api_token'] ?? ''));
+            if ($waToken !== '') {
+                $upsertSetting('whatsapp_api_token', $waToken);
+            }
+            $waTemplate = trim((string) ($_POST['whatsapp_reminder_template'] ?? ''));
+            if ($waTemplate !== '') {
+                $upsertSetting('whatsapp_reminder_template', $waTemplate);
+            }
 
             // Refresh session gym object
             $updatedGym = Database::fetchOne("SELECT * FROM `gyms` WHERE `id` = :id LIMIT 1", [':id' => $gymId]);

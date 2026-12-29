@@ -10,7 +10,13 @@
             </div>
             <h2 class="h3 fw-bold mb-0 text-dark">System Health & Operations</h2>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form method="POST" action="<?= url('admin/backup/monthly') ?>" class="m-0">
+                <?= csrf_field() ?>
+                <button type="submit" class="gf-btn gf-btn-outline">
+                    <i class="bi bi-cloud-arrow-down text-success"></i> Monthly Backup &amp; Email Owner
+                </button>
+            </form>
             <a href="<?= url('admin/logs') ?>" class="gf-btn gf-btn-outline">
                 <i class="bi bi-file-earmark-text text-primary"></i> Application Logs
             </a>
@@ -158,6 +164,125 @@
         </div>
     </div>
 
+    <!-- All System Users & Permissions -->
+    <div class="gf-card mb-4">
+        <div class="p-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: rgba(0, 0, 0, 0.02);">
+            <div>
+                <h5 class="fw-bold mb-0 text-dark">All Users &amp; Role Access</h5>
+                <p class="small text-muted mb-0">Complete directory of SupremeLeader, Owner, Trainers, and Members.</p>
+            </div>
+            <span class="badge bg-light text-dark border"><?= count($allUsers ?? []) ?> Users</span>
+        </div>
+        <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-muted small text-uppercase">
+                    <tr>
+                        <th style="padding-left: 20px;">User</th>
+                        <th>Role</th>
+                        <th>Branch</th>
+                        <th>Member Add</th>
+                        <th>Status</th>
+                        <th style="padding-right: 20px;">Last Login</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach (($allUsers ?? []) as $u): ?>
+                        <?php $uRole = !empty($u['is_supreme_leader']) ? 'supreme_leader' : ($u['role'] ?? 'user'); ?>
+                        <tr>
+                            <td style="padding-left: 20px;">
+                                <div class="fw-bold text-dark"><?= e($u['name']) ?></div>
+                                <div class="small text-muted"><?= e($u['email']) ?></div>
+                            </td>
+                            <td><span class="badge bg-primary-subtle text-primary border border-primary-subtle text-capitalize"><?= e(str_replace('_', ' ', $uRole)) ?></span></td>
+                            <td class="small text-muted"><?= e($u['branch_name'] ?? '-') ?></td>
+                            <td>
+                                <?php if ($uRole === 'trainer'): ?>
+                                    <span class="badge <?= !empty($u['can_register_members']) ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-muted border' ?>">
+                                        <?= !empty($u['can_register_members']) ? 'Enabled' : 'View Only' ?>
+                                    </span>
+                                <?php else: ?>
+                                    <span class="text-muted small">-</span>
+                                <?php endif; ?>
+                            </td>
+                            <td><span class="badge <?= ($u['status'] ?? '') === 'active' ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' ?>"><?= e(ucfirst($u['status'] ?? 'active')) ?></span></td>
+                            <td class="small text-muted" style="padding-right: 20px;"><?= e($u['last_login_at'] ?? 'Never') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- User Login & Logout Activity (JSON File Log) -->
+    <div class="gf-card mb-4">
+        <div class="p-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: rgba(0, 0, 0, 0.02);">
+            <div>
+                <h5 class="fw-bold mb-0 text-dark">User Login &amp; Logout Activity (JSON Log)</h5>
+                <p class="small text-muted mb-0">Stored in <code>storage/logs/user-activity-<?= date('Y-m') ?>.json</code></p>
+            </div>
+            <span class="badge bg-light text-dark border"><?= count($activityLogs ?? []) ?> Sessions</span>
+        </div>
+        <div class="table-responsive" style="max-height: 280px; overflow-y: auto;">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-muted small text-uppercase">
+                    <tr>
+                        <th style="padding-left: 20px;">User</th>
+                        <th>Role</th>
+                        <th>Login Time</th>
+                        <th>Logout Time</th>
+                        <th>Duration</th>
+                        <th style="padding-right: 20px;">IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($activityLogs)): ?>
+                        <tr><td colspan="6" class="text-center py-3 text-muted small">No login/logout sessions recorded yet.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($activityLogs as $act): ?>
+                            <tr>
+                                <td style="padding-left: 20px;">
+                                    <div class="fw-semibold text-dark small"><?= e($act['name'] ?? '') ?></div>
+                                    <div class="text-muted" style="font-size: 11px;"><?= e($act['email'] ?? '') ?></div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border text-capitalize"><?= e(str_replace('_', ' ', (string) ($act['role'] ?? ''))) ?></span></td>
+                                <td class="small tabular-nums"><?= e($act['login_at'] ?? '-') ?></td>
+                                <td class="small tabular-nums"><?= !empty($act['logout_at']) ? e($act['logout_at']) : '<span class="badge bg-success-subtle text-success">Active</span>' ?></td>
+                                <td class="small tabular-nums"><?= isset($act['duration_seconds']) && $act['duration_seconds'] !== null ? ((int) $act['duration_seconds']) . 's' : '-' ?></td>
+                                <td class="small text-muted font-monospace" style="padding-right: 20px;"><?= e($act['ip_address'] ?? '-') ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Monthly Backups -->
+    <div class="gf-card mb-4">
+        <div class="p-3 d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: rgba(0, 0, 0, 0.02);">
+            <div>
+                <h5 class="fw-bold mb-0 text-dark">Monthly Database Backups</h5>
+                <p class="small text-muted mb-0">Stored in <code><?= e(company_info('monthly_backup_dir', 'storage/backups/monthly')) ?></code> &amp; emailed to Owner dynamically.</p>
+            </div>
+            <span class="badge bg-light text-dark border"><?= count($monthlyBackups ?? []) ?> Archive(s)</span>
+        </div>
+        <div class="p-3">
+            <?php if (empty($monthlyBackups)): ?>
+                <div class="text-muted small">No monthly backup archive created yet. Click <strong>Monthly Backup &amp; Email Owner</strong> above to generate one now.</div>
+            <?php else: ?>
+                <div class="d-flex flex-wrap gap-2">
+                    <?php foreach ($monthlyBackups as $mb): ?>
+                        <div class="px-3 py-2 rounded-3 small" style="background: #f8fafc; border: var(--gf-border);">
+                            <i class="bi bi-file-earmark-zip text-success me-1"></i>
+                            <strong><?= e($mb['filename']) ?></strong>
+                            <span class="text-muted ms-1">(<?= e((string) $mb['size_kb']) ?> KB &bull; <?= e($mb['modified_at']) ?>)</span>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+
     <!-- Recent Security Audit Trail Preview -->
     <div class="gf-card">
         <div class="p-3 d-flex align-items-center justify-content-between" style="background: rgba(0, 0, 0, 0.02);">
@@ -189,6 +314,35 @@
             <?php endif; ?>
         </div>
     </div>
+
+    <!-- All Main Database Tables Overview (Click to inspect rows) -->
+    <?php if (!empty($dbTables)): ?>
+    <div class="gf-card p-4 mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-database-check text-primary me-1"></i> Main Database Tables (<?= count($dbTables) ?>)</h5>
+                <p class="small text-muted mb-0">Click any table to inspect live rows, verify test data, and audit records.</p>
+            </div>
+            <a href="<?= url('admin/database') ?>" class="btn btn-sm gf-btn-primary">
+                <i class="bi bi-table me-1"></i> Open Full DB Inspector
+            </a>
+        </div>
+        <div class="row g-2">
+            <?php foreach ($dbTables as $tbl): ?>
+                <div class="col-6 col-md-4 col-lg-3 col-xl-2">
+                    <a href="<?= url('admin/database?table=' . urlencode((string) $tbl['table_name'])) ?>"
+                       class="d-flex align-items-center justify-content-between p-2 rounded-3 text-decoration-none bg-light text-dark h-100"
+                       style="border: 1px solid rgba(0,0,0,0.07); font-size: 12px;">
+                        <span class="text-truncate fw-semibold me-1" title="<?= e($tbl['table_name']) ?>">
+                            <i class="bi bi-table text-primary me-1"></i><?= e($tbl['table_name']) ?>
+                        </span>
+                        <span class="badge bg-white text-dark border rounded-pill tabular-nums"><?= (int) $tbl['approx_rows'] ?></span>
+                    </a>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
 </div>
 
 <?php if (!empty($gyms)): ?>

@@ -1,8 +1,8 @@
 <div class="d-print-none mb-4">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div>
-            <a href="<?= url('payments') ?>" class="text-muted small text-decoration-none">
-                <i class="bi bi-arrow-left"></i> Back to Payments Ledger
+            <a href="<?= e($backUrl ?? url('payments')) ?>" class="text-muted small text-decoration-none">
+                <i class="bi bi-arrow-left"></i> Back
             </a>
             <h2 class="fw-bold mt-1 mb-0">Receipt #<?= e($receipt['receipt_number']) ?></h2>
         </div>

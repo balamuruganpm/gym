@@ -1,6 +1,43 @@
-<div class="mb-4">
-    <h2 class="fw-bold mb-1">Gym Settings & Preferences</h2>
-    <p class="text-muted small mb-0">Configure your gym identity, contact details, currency and operational defaults.</p>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2">
+            <h2 class="fw-bold mb-0">Settings</h2>
+            <span class="badge rounded-pill <?= is_advance_plan() ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-light text-dark border' ?>">
+                <?= is_advance_plan() ? 'ADVANCED' : 'BASIC' ?>
+            </span>
+        </div>
+        <p class="text-muted small mb-0">Configure your gym profile, plans, payments, attendance, and security.</p>
+    </div>
+</div>
+
+<!-- Settings Category Quick-Jump Cards (Matches Reference Design) -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <a href="<?= url('plans') ?>" class="gf-card p-3 d-flex align-items-center gap-3 text-decoration-none text-dark h-100">
+            <div class="gf-metric-icon purple" style="width: 40px; height: 40px; font-size: 17px;"><i class="bi bi-layers"></i></div>
+            <div><div class="fw-bold small">Membership Plans</div><div class="text-muted" style="font-size: 11px;">Create &amp; manage plans</div></div>
+        </a>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <a href="<?= url('staff') ?>" class="gf-card p-3 d-flex align-items-center gap-3 text-decoration-none text-dark h-100">
+            <div class="gf-metric-icon amber" style="width: 40px; height: 40px; font-size: 17px;"><i class="bi bi-people"></i></div>
+            <div><div class="fw-bold small">Staff &amp; Trainers</div><div class="text-muted" style="font-size: 11px;">Roles &amp; trainer add access</div></div>
+        </a>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <a href="<?= url('profile') ?>" class="gf-card p-3 d-flex align-items-center gap-3 text-decoration-none text-dark h-100">
+            <div class="gf-metric-icon blue" style="width: 40px; height: 40px; font-size: 17px;"><i class="bi bi-shield-lock"></i></div>
+            <div><div class="fw-bold small">Security &amp; Password</div><div class="text-muted" style="font-size: 11px;">Change login password</div></div>
+        </a>
+    </div>
+    <?php if (is_advance_plan()): ?>
+        <div class="col-md-6 col-xl-3">
+            <a href="<?= url('branches') ?>" class="gf-card p-3 d-flex align-items-center gap-3 text-decoration-none text-dark h-100">
+                <div class="gf-metric-icon green" style="width: 40px; height: 40px; font-size: 17px;"><i class="bi bi-buildings"></i></div>
+                <div><div class="fw-bold small">Multi-Branch</div><div class="text-muted" style="font-size: 11px;">Manage branches &amp; managers</div></div>
+            </a>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- Flash Alerts -->
@@ -131,11 +168,52 @@
                         <label class="form-label small fw-semibold">Gym UPI ID (for Front-Desk QR)</label>
                         <input type="text" name="gym_upi_id" class="gf-form-control font-monospace" value="<?= e((string) ($gymUpiId ?? '')) ?>" placeholder="e.g. a2dgym@upi">
                     </div>
-                    <div class="col-sm-6 d-flex align-items-end">
-                        <div class="form-check form-switch mb-2">
-                            <input class="form-check-input" type="checkbox" name="auto_reminders_enabled" id="autoReminders" value="1" <?= !empty($autoRemindersEnabled) ? 'checked' : '' ?>>
-                            <label class="form-check-label small fw-semibold" for="autoReminders">Auto Reminders (15, 10, 5, 2, 1 days &amp; Overdue)</label>
+                    <?php if (is_advance_plan()): ?>
+                        <div class="col-sm-6 d-flex align-items-end">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" name="auto_reminders_enabled" id="autoReminders" value="1" <?= !empty($autoRemindersEnabled) ? 'checked' : '' ?>>
+                                <label class="form-check-label small fw-semibold" for="autoReminders">
+                                    Auto Reminders (Email &amp; WhatsApp) &bull; <a href="<?= url('automation') ?>">Configure</a>
+                                </label>
+                            </div>
                         </div>
+                    <?php endif; ?>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- WhatsApp Configuration -->
+                <?php $wa = $whatsappConfig ?? []; ?>
+                <div class="row g-3 mb-4">
+                    <div class="col-12">
+                        <h6 class="fw-bold mb-1 d-flex align-items-center gap-2">
+                            <i class="bi bi-whatsapp text-success"></i> WhatsApp Configuration
+                        </h6>
+                        <p class="text-muted small mb-2">Configure Click-to-Chat (<code>wa.me</code>) or Meta WhatsApp Cloud API credentials.</p>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">WhatsApp Mode</label>
+                        <select name="whatsapp_mode" class="gf-form-select">
+                            <option value="click_to_chat" <?= ($wa['mode'] ?? 'click_to_chat') === 'click_to_chat' ? 'selected' : '' ?>>Click-to-Chat (wa.me — Zero API Cost)</option>
+                            <option value="cloud_api" <?= ($wa['mode'] ?? '') === 'cloud_api' ? 'selected' : '' ?>>WhatsApp Business Cloud API (Meta)</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Business WhatsApp Number</label>
+                        <input type="text" name="whatsapp_business_phone" class="gf-form-control" value="<?= e((string) ($wa['business_phone'] ?? '')) ?>" placeholder="+91 98400 12345">
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Cloud API Phone Number ID</label>
+                        <input type="text" name="whatsapp_phone_number_id" class="gf-form-control font-monospace" value="<?= e((string) ($wa['phone_number_id'] ?? '')) ?>" placeholder="Optional (for Cloud API)">
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label small fw-semibold">Cloud API Access Token</label>
+                        <input type="password" name="whatsapp_api_token" class="gf-form-control font-monospace" value="" autocomplete="new-password" placeholder="<?= !empty($wa['has_token']) ? 'Configured (enter to rotate)' : 'Optional (Bearer token)' ?>">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Default WhatsApp Reminder Template</label>
+                        <textarea name="whatsapp_reminder_template" class="gf-form-control" rows="2"><?= e((string) ($wa['template'] ?? '')) ?></textarea>
+                        <span class="text-muted" style="font-size: 11px;">Placeholders: <code>{name}</code>, <code>{gym_name}</code>, <code>{expiry_date}</code></span>
                     </div>
                 </div>
 

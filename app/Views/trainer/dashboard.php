@@ -1,22 +1,81 @@
 <div class="container-fluid p-0">
-    <!-- Welcome Header -->
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-        <div>
-            <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="badge" style="background: rgba(2, 132, 199, 0.12); color: #0284c7; border: 1px solid rgba(2, 132, 199, 0.25); border-radius: 9999px; font-weight: 700; padding: 4px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;">
-                    <i class="bi bi-person-badge me-1"></i> Trainer Workspace
-                </span>
-                <span class="text-muted" style="font-size: 13px;"><?= e($gym['name'] ?? 'GymFlow') ?></span>
+    <!-- Emerald Trainer Welcome Banner (Matches Reference Design) -->
+    <div class="gf-card p-4 mb-4" style="background: linear-gradient(135deg, #0f172a 0%, #14532d 100%); color: #ffffff;">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="badge rounded-pill" style="background: rgba(34, 197, 94, 0.22); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.35); font-size: 11px; padding: 4px 10px;">
+                        <i class="bi bi-person-badge me-1"></i> Trainer Portal — <?= is_advance_plan() ? 'Advanced' : 'Basic' ?>
+                    </span>
+                    <span class="small" style="color: #cbd5e1;"><?= e($gym['name'] ?? 'G7 Gym OS') ?></span>
+                </div>
+                <h2 class="h3 fw-bold mb-1 text-white">Welcome Back, <span style="color: #4ade80;"><?= e($user['name'] ?? 'Coach') ?>!</span></h2>
+                <p class="small mb-0" style="color: #cbd5e1;">
+                    <?= trainer_can_register_members() ? 'You have member registration &amp; attendance access.' : 'Manage your daily attendance and assigned member view.' ?>
+                </p>
             </div>
-            <h2 class="h3 fw-bold mb-0 text-dark">Welcome back, <?= e($user['name'] ?? 'Coach') ?>!</h2>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge bg-white text-dark px-3 py-2 fw-semibold">
+                    <i class="bi bi-calendar3 me-1 text-success"></i> <?= date('D, d M Y') ?>
+                </span>
+                <a href="<?= url('trainer/attendance') ?>" class="btn btn-success fw-semibold">
+                    <i class="bi bi-calendar-check me-1"></i> My Attendance
+                </a>
+                <?php if (trainer_can_register_members()): ?>
+                    <a href="<?= url('trainer/members/create') ?>" class="btn btn-light text-success fw-bold">
+                        <i class="bi bi-person-plus-fill me-1"></i> Add New Member
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-            <a href="<?= url('trainer/availability') ?>" class="gf-btn gf-btn-outline">
-                <i class="bi bi-clock-history"></i> My Availability
-            </a>
-            <a href="<?= url('trainer/sessions') ?>" class="gf-btn gf-btn-primary">
-                <i class="bi bi-calendar-plus"></i> Schedule Session
-            </a>
+    </div>
+
+    <!-- My Daily Attendance (Trainer Self Check-In / Check-Out) -->
+    <?php
+    $att = $myAttendance ?? null;
+    $isCheckedIn = $att !== null;
+    $isCheckedOut = $att && ($att['status'] ?? '') === 'checked_out';
+    ?>
+    <div class="gf-card p-4 mb-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-4">
+                <h5 class="fw-bold mb-1"><i class="bi bi-calendar-check text-success me-1"></i> My Daily Attendance</h5>
+                <p class="text-muted small mb-0">
+                    <?php if ($isCheckedOut): ?>
+                        <span class="badge bg-secondary-subtle text-dark border">Checked Out</span>
+                    <?php elseif ($isCheckedIn): ?>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Checked In</span>
+                    <?php else: ?>
+                        <span class="badge bg-light text-muted border">Not Checked In</span>
+                    <?php endif; ?>
+                </p>
+            </div>
+            <div class="col-md-3">
+                <div class="d-flex gap-3">
+                    <div class="p-2 px-3 rounded-3 flex-grow-1" style="background: #f8fafc; border: var(--gf-border);">
+                        <div class="text-muted" style="font-size: 11px;">Check-In</div>
+                        <div class="fw-bold text-dark tabular-nums"><?= $isCheckedIn ? e(date('h:i A', strtotime($att['check_in_time']))) : '--:--' ?></div>
+                    </div>
+                    <div class="p-2 px-3 rounded-3 flex-grow-1" style="background: #f8fafc; border: var(--gf-border);">
+                        <div class="text-muted" style="font-size: 11px;">Check-Out</div>
+                        <div class="fw-bold text-dark tabular-nums"><?= ($isCheckedOut && !empty($att['check_out_time'])) ? e(date('h:i A', strtotime($att['check_out_time']))) : '--:--' ?></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-5 d-flex gap-2 justify-content-md-end">
+                <form method="POST" action="<?= url('trainer/self-check-in') ?>" class="flex-grow-1 flex-md-grow-0 m-0">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn-success fw-bold w-100 px-4" style="min-height: 52px; font-size: 16px;" <?= $isCheckedIn ? 'disabled' : '' ?>>
+                        <i class="bi bi-box-arrow-in-right me-1"></i> Check-In
+                    </button>
+                </form>
+                <form method="POST" action="<?= url('trainer/self-check-out') ?>" class="flex-grow-1 flex-md-grow-0 m-0">
+                    <?= csrf_field() ?>
+                    <button type="submit" class="btn btn-outline-danger fw-bold w-100 px-4" style="min-height: 52px; font-size: 16px;" <?= (!$isCheckedIn || $isCheckedOut) ? 'disabled' : '' ?>>
+                        <i class="bi bi-box-arrow-right me-1"></i> Check-Out
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 

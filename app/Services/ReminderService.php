@@ -153,6 +153,25 @@ class ReminderService
                 continue;
             }
 
+            if (!PlanEntitlement::hasFeature('automation', $gymId)) {
+                continue;
+            }
+
+            $emailEnabled = true;
+            $whatsappEnabled = true;
+            $stRows = Database::fetchAll(
+                "SELECT `setting_key`, `setting_value` FROM `gym_settings`
+                 WHERE `gym_id` = :g AND `setting_key` IN ('auto_email_enabled', 'auto_whatsapp_enabled')",
+                [':g' => $gymId]
+            );
+            foreach ($stRows as $sr) {
+                if ($sr['setting_key'] === 'auto_email_enabled') {
+                    $emailEnabled = $sr['setting_value'] !== '0';
+                } elseif ($sr['setting_key'] === 'auto_whatsapp_enabled') {
+                    $whatsappEnabled = $sr['setting_value'] !== '0';
+                }
+            }
+
             $candidates = Database::fetchAll("
                 SELECT
                     m.id AS member_id, m.member_number, m.first_name, m.last_name, m.phone, m.email,
@@ -191,20 +210,24 @@ class ReminderService
                 ];
 
                 // Email milestone deduplication
-                if (!self::alreadySentAuto($gymId, (int) $row['membership_id'], 'email', $daysDiff)) {
-                    if (self::sendEmailReminder($gymId, $gym, $member, $membership, $daysDiff, 'auto', $daysDiff)) {
-                        $summary['emails_sent']++;
+                if ($emailEnabled) {
+                    if (!self::alreadySentAuto($gymId, (int) $row['membership_id'], 'email', $daysDiff)) {
+                        if (self::sendEmailReminder($gymId, $gym, $member, $membership, $daysDiff, 'auto', $daysDiff)) {
+                            $summary['emails_sent']++;
+                        }
+                    } else {
+                        $summary['skipped_duplicate']++;
                     }
-                } else {
-                    $summary['skipped_duplicate']++;
                 }
 
                 // WhatsApp milestone deduplication (generates & logs queued/sent)
-                if (!self::alreadySentAuto($gymId, (int) $row['membership_id'], 'whatsapp', $daysDiff)) {
-                    self::buildAndLogWhatsAppReminder($gymId, $gym, $member, $membership, $daysDiff, 'auto', $daysDiff, true);
-                    $summary['whatsapp_queued']++;
-                } else {
-                    $summary['skipped_duplicate']++;
+                if ($whatsappEnabled) {
+                    if (!self::alreadySentAuto($gymId, (int) $row['membership_id'], 'whatsapp', $daysDiff)) {
+                        self::buildAndLogWhatsAppReminder($gymId, $gym, $member, $membership, $daysDiff, 'auto', $daysDiff, true);
+                        $summary['whatsapp_queued']++;
+                    } else {
+                        $summary['skipped_duplicate']++;
+                    }
                 }
             }
         }

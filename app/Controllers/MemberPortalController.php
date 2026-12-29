@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Services\AttendanceService;
 use App\Services\BillingService;
 use App\Services\Csrf;
 use App\Services\Database;
@@ -15,9 +16,9 @@ use App\Services\TrainerService;
 class MemberPortalController extends Controller
 {
     /**
-     * Member Self-Service Portal Dashboard.
+     * Member Self-Service Portal Dashboard (with split feature sections).
      */
-    public function dashboard(): string
+    public function dashboard(string $section = 'home'): string
     {
         $userId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
         $gymId = (int) (Session::get('gym_id') ?? Session::get('gym')['id'] ?? 0);
@@ -41,6 +42,7 @@ class MemberPortalController extends Controller
         $assignedTrainer = null;
         $paymentRequests = [];
         $pendingRequestsCount = 0;
+        $myAttendance = null;
 
         if ($member) {
             $memberId = (int) $member['id'];
@@ -135,6 +137,16 @@ class MemberPortalController extends Controller
                 $paymentRequests = [];
                 $pendingRequestsCount = 0;
             }
+
+            // Today's Self Attendance
+            try {
+                $myAttendance = Database::fetchOne(
+                    "SELECT * FROM `member_attendances` WHERE `gym_id` = :g AND `member_id` = :m AND `check_in_date` = CURRENT_DATE() LIMIT 1",
+                    [':g' => $gymId, ':m' => $memberId]
+                );
+            } catch (\Throwable $e) {
+                $myAttendance = null;
+            }
         }
 
         return $this->view('portal.dashboard', [
@@ -152,9 +164,31 @@ class MemberPortalController extends Controller
             'progressRecords' => $progressRecords,
             'paymentRequests' => $paymentRequests,
             'pendingRequestsCount' => $pendingRequestsCount,
+            'myAttendance' => $myAttendance,
+            'activeSection' => $section,
             'razorpay' => RazorpayService::getPublicConfig($gymId),
             'csrf_token' => Csrf::generate(),
         ]);
+    }
+
+    public function membership(): string
+    {
+        return $this->dashboard('membership');
+    }
+
+    public function payments(): string
+    {
+        return $this->dashboard('payments');
+    }
+
+    public function schedule(): string
+    {
+        return $this->dashboard('schedule');
+    }
+
+    public function paymentRequest(): string
+    {
+        return $this->dashboard('payment-request');
     }
 
     /**
@@ -241,8 +275,11 @@ class MemberPortalController extends Controller
             return '';
         }
 
-        return $this->view('receipts.thermal', [
-            'payment' => $receipt,
+        return $this->view('payments.receipt', [
+            'pageTitle' => 'Receipt #' . ($receipt['receipt_number'] ?? $paymentId),
+            'receipt' => $receipt,
+            'gym' => current_gym() ?? ['name' => company_info('gym_name', 'G7 Gym OS'), 'currency_symbol' => '₹'],
+            'backUrl' => url('portal/dashboard'),
         ]);
     }
 
@@ -298,5 +335,66 @@ class MemberPortalController extends Controller
 
         Session::flash('success', 'Profile contact details updated successfully.');
         $this->redirect('/portal/dashboard');
+    }
+
+    /**
+     * Member self Check-In button handler (Basic & Advance).
+     */
+    public function selfCheckIn(): void
+    {
+        $userId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+        $gymId = (int) (Session::get('gym_id') ?? Session::get('gym')['id'] ?? 0);
+
+        if (!Csrf::validate($_POST['_csrf_token'] ?? $_POST['csrf_token'] ?? '')) {
+            $this->redirect('/portal/dashboard', ['error' => 'Security validation failed. Please try again.']);
+            return;
+        }
+
+        $member = Database::fetchOne(
+            "SELECT `id`, `branch_id` FROM `members` WHERE `user_id` = :u AND `gym_id` = :g AND `is_archived` = 0 LIMIT 1",
+            [':u' => $userId, ':g' => $gymId]
+        );
+        if (!$member) {
+            $this->redirect('/portal/dashboard', ['error' => 'Member profile not found.']);
+            return;
+        }
+
+        try {
+            $branchId = !empty($member['branch_id']) ? (int) $member['branch_id'] : null;
+            AttendanceService::checkIn($gymId, (int) $member['id'], $userId, 'Member Self Check-In', $branchId, 'manual');
+            $this->redirect('/portal/dashboard', ['success' => 'Checked in! Enjoy your workout.']);
+        } catch (\Throwable $e) {
+            $this->redirect('/portal/dashboard', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Member self Check-Out button handler (Basic & Advance).
+     */
+    public function selfCheckOut(): void
+    {
+        $userId = (int) (Session::get('user.id') ?? Session::get('user')['id'] ?? 0);
+        $gymId = (int) (Session::get('gym_id') ?? Session::get('gym')['id'] ?? 0);
+
+        if (!Csrf::validate($_POST['_csrf_token'] ?? $_POST['csrf_token'] ?? '')) {
+            $this->redirect('/portal/dashboard', ['error' => 'Security validation failed. Please try again.']);
+            return;
+        }
+
+        $member = Database::fetchOne(
+            "SELECT `id` FROM `members` WHERE `user_id` = :u AND `gym_id` = :g AND `is_archived` = 0 LIMIT 1",
+            [':u' => $userId, ':g' => $gymId]
+        );
+        if (!$member) {
+            $this->redirect('/portal/dashboard', ['error' => 'Member profile not found.']);
+            return;
+        }
+
+        try {
+            AttendanceService::checkOut($gymId, (int) $member['id'], $userId, 'Member Self Check-Out');
+            $this->redirect('/portal/dashboard', ['success' => 'Checked out! Great session today.']);
+        } catch (\Throwable $e) {
+            $this->redirect('/portal/dashboard', ['error' => $e->getMessage()]);
+        }
     }
 }

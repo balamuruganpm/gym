@@ -30,6 +30,9 @@
                 <!-- Dynamic Page Content -->
                 <?= $content ?? '' ?>
             </main>
+
+            <!-- Native-App Mobile Bottom Navigation (4 Items) -->
+            <?php include __DIR__ . '/../partials/mobile_bottom_nav.php'; ?>
         </div>
     </div>
 

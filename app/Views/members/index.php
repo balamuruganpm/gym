@@ -16,11 +16,51 @@ $currency = current_gym()['currency_symbol'] ?? '₹';
     </div>
     <div class="d-flex align-items-center gap-2">
         <a href="<?= url('imports') ?>" class="gf-btn gf-btn-outline">
-            <i class="bi bi-cloud-arrow-up"></i> Import
+            <i class="bi bi-cloud-arrow-up"></i> Import CSV
         </a>
         <a href="<?= url('members/create') ?>" class="gf-btn gf-btn-primary">
             <i class="bi bi-person-plus-fill"></i> Add Member
         </a>
+    </div>
+</div>
+
+<!-- 6 Compact Summary KPI Cards (Matches Reference Design) -->
+<div class="row g-2 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="gf-card p-3 d-flex align-items-center gap-2">
+            <div class="gf-metric-icon blue" style="width: 36px; height: 36px; font-size: 15px;"><i class="bi bi-people"></i></div>
+            <div><div class="text-muted" style="font-size: 11px;">All Members</div><div class="h5 fw-bold mb-0 tabular-nums"><?= (int) ($counts['all'] ?? 0) ?></div></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="gf-card p-3 d-flex align-items-center gap-2">
+            <div class="gf-metric-icon green" style="width: 36px; height: 36px; font-size: 15px;"><i class="bi bi-person-check"></i></div>
+            <div><div class="text-muted" style="font-size: 11px;">Active</div><div class="h5 fw-bold mb-0 tabular-nums"><?= (int) ($counts['active'] ?? 0) ?></div></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="gf-card p-3 d-flex align-items-center gap-2">
+            <div class="gf-metric-icon amber" style="width: 36px; height: 36px; font-size: 15px;"><i class="bi bi-clock"></i></div>
+            <div><div class="text-muted" style="font-size: 11px;">Expiring Soon</div><div class="h5 fw-bold mb-0 tabular-nums"><?= (int) ($counts['expiring_soon'] ?? 0) ?></div></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="gf-card p-3 d-flex align-items-center gap-2">
+            <div class="gf-metric-icon rose" style="width: 36px; height: 36px; font-size: 15px;"><i class="bi bi-person-x"></i></div>
+            <div><div class="text-muted" style="font-size: 11px;">Expired</div><div class="h5 fw-bold mb-0 tabular-nums"><?= (int) ($counts['expired'] ?? 0) ?></div></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="gf-card p-3 d-flex align-items-center gap-2">
+            <div class="gf-metric-icon blue" style="width: 36px; height: 36px; font-size: 15px;"><i class="bi bi-archive"></i></div>
+            <div><div class="text-muted" style="font-size: 11px;">Archived</div><div class="h5 fw-bold mb-0 tabular-nums"><?= (int) ($counts['archived'] ?? 0) ?></div></div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="gf-card p-3 d-flex align-items-center gap-2">
+            <div class="gf-metric-icon rose" style="width: 36px; height: 36px; font-size: 15px;"><i class="bi bi-wallet2"></i></div>
+            <div><div class="text-muted" style="font-size: 11px;">Dues Pending</div><div class="h5 fw-bold mb-0 tabular-nums"><?= (int) ($counts['dues_pending'] ?? 0) ?></div></div>
+        </div>
     </div>
 </div>
 
@@ -107,19 +147,12 @@ $currency = current_gym()['currency_symbol'] ?? '₹';
                             <!-- Member Name & ID -->
                             <td class="ps-4">
                                 <div class="d-flex align-items-center gap-3">
-                                    <?php if (!empty($m['photo_path'])): ?>
-                                        <img src="<?= url("members/{$m['id']}/photo") ?>" alt="<?= e($m['first_name']) ?>" 
-                                             class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
-                                    <?php else: ?>
-                                        <div class="gf-user-avatar" style="width: 38px; height: 38px; font-size: 14px;">
-                                            <?= strtoupper(substr($m['first_name'], 0, 1)) ?>
-                                        </div>
-                                    <?php endif; ?>
+                                    <?= avatar_html(!empty($m['photo_path']) ? url("members/{$m['id']}/photo") : null, (string) $m['first_name'], 38) ?>
                                     <div>
                                         <a href="<?= url("members/{$m['id']}") ?>" class="fw-bold text-dark text-decoration-none d-block hover-primary">
                                             <?= e($m['first_name'] . ' ' . ($m['last_name'] ?? '')) ?>
                                         </a>
-                                        <span class="small text-muted font-monospace" style="font-size: 11px;">
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace" style="font-size: 10.5px;">
                                             <?= e($m['member_number']) ?>
                                         </span>
                                     </div>

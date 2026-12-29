@@ -41,7 +41,7 @@ abstract class Controller
     }
 
     /**
-     * Redirect back with old input and errors.
+     * Redirect back safely (same-origin referer check prevents Open Redirects).
      */
     protected function back(array $flashErrors = []): void
     {
@@ -49,8 +49,11 @@ abstract class Controller
         foreach ($flashErrors as $key => $msg) {
             Session::flash($key, $msg);
         }
-        $referer = $_SERVER['HTTP_REFERER'] ?? url();
-        header('Location: ' . $referer);
+        $referer = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+        $currentHost = strtolower(explode(':', (string) ($_SERVER['HTTP_HOST'] ?? 'localhost'))[0]);
+        $refHost = strtolower((string) parse_url($referer, PHP_URL_HOST));
+        $safeTarget = ($referer !== '' && ($refHost === '' || $refHost === $currentHost)) ? $referer : url();
+        header('Location: ' . $safeTarget);
         exit;
     }
 }
