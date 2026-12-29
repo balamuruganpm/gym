@@ -74,6 +74,7 @@ Router::group(['middleware' => [AuthMiddleware::class, new RoleMiddleware('supre
     Router::post('/admin/owners/{id}/toggle', [SupremeLeaderController::class, 'toggleOwnerStatus']);
     Router::post('/admin/gyms/{id}/plan', [SupremeLeaderController::class, 'updatePlan']);
     Router::post('/admin/backup/monthly', [SupremeLeaderController::class, 'runMonthlyBackup']);
+    Router::post('/admin/migrate', [SupremeLeaderController::class, 'runMigrations']);
 });
 
 // ==========================================

@@ -50,15 +50,31 @@ class SupremeLeaderController extends Controller
         $activityLogs = UserActivityLogger::getRecentActivity(50);
         $monthlyBackups = BackupService::listMonthlyBackups();
 
-        // 4. All Users in Single-Gym Installation
-        $allUsers = Database::fetchAll("
-            SELECT u.id, u.name, u.email, u.phone, u.status, u.is_supreme_leader, u.last_login_at,
-                   gu.role, gu.is_active, gu.can_register_members, b.name AS branch_name
-            FROM `users` u
-            LEFT JOIN `gym_users` gu ON gu.user_id = u.id AND gu.gym_id = :g
-            LEFT JOIN `branches` b ON b.id = gu.branch_id
-            ORDER BY u.is_supreme_leader DESC, gu.role ASC, u.id ASC
-        ", [':g' => $activeGymId]);
+        // 4. All Users in Single-Gym Installation (resilient if migrations are pending)
+        $migrationNeeded = false;
+        try {
+            $allUsers = Database::fetchAll("
+                SELECT u.id, u.name, u.email, u.phone, u.status, u.is_supreme_leader, u.last_login_at,
+                       gu.role, gu.is_active, gu.can_register_members, b.name AS branch_name
+                FROM `users` u
+                LEFT JOIN `gym_users` gu ON gu.user_id = u.id AND gu.gym_id = :g
+                LEFT JOIN `branches` b ON b.id = gu.branch_id
+                ORDER BY u.is_supreme_leader DESC, gu.role ASC, u.id ASC
+            ", [':g' => $activeGymId]);
+        } catch (\Throwable $e) {
+            $migrationNeeded = true;
+            try {
+                $allUsers = Database::fetchAll("
+                    SELECT u.id, u.name, u.email, u.phone, u.status, u.is_supreme_leader, u.last_login_at,
+                           gu.role, gu.is_active, 0 AS can_register_members, NULL AS branch_name
+                    FROM `users` u
+                    LEFT JOIN `gym_users` gu ON gu.user_id = u.id AND gu.gym_id = :g
+                    ORDER BY u.id ASC
+                ", [':g' => $activeGymId]);
+            } catch (\Throwable $e2) {
+                $allUsers = [];
+            }
+        }
 
         // 5. All Database Tables Summary
         $dbTables = [];
@@ -74,9 +90,20 @@ class SupremeLeaderController extends Controller
             $dbTables = [];
         }
 
-        // 6. Disk storage availability
-        $diskFree = @disk_free_space(__DIR__);
-        $diskTotal = @disk_total_space(__DIR__);
+        // 6. Disk storage availability (safe on shared hosting where disk_* may be disabled)
+        $diskFree = false;
+        $diskTotal = false;
+        try {
+            if (function_exists('disk_free_space')) {
+                $diskFree = @disk_free_space(__DIR__);
+            }
+            if (function_exists('disk_total_space')) {
+                $diskTotal = @disk_total_space(__DIR__);
+            }
+        } catch (\Throwable $e) {
+            $diskFree = false;
+            $diskTotal = false;
+        }
         $diskFreeFormatted = $diskFree !== false ? round($diskFree / (1024 * 1024 * 1024), 2) . ' GB' : 'Available';
         $diskTotalFormatted = $diskTotal !== false ? round($diskTotal / (1024 * 1024 * 1024), 2) . ' GB' : 'Available';
 
@@ -102,6 +129,7 @@ class SupremeLeaderController extends Controller
             'allUsers' => $allUsers,
             'gyms' => $gyms,
             'dbTables' => $dbTables,
+            'migrationNeeded' => $migrationNeeded,
         ]);
     }
 
@@ -544,5 +572,25 @@ class SupremeLeaderController extends Controller
             'rows' => $rows,
             'exactCount' => $exactCount,
         ]);
+    }
+
+    /**
+     * Run pending database migrations from SupremeLeader Console.
+     */
+    public function runMigrations(): void
+    {
+        try {
+            $pdo = Database::getConnection();
+            $baseDir = dirname(__DIR__, 2);
+            $runner = new \App\Services\MigrationRunner($pdo, $baseDir . '/database/migrations');
+            $applied = $runner->up();
+            $count = count($applied);
+            $msg = $count > 0
+                ? "Applied {$count} migration(s): " . implode(', ', $applied)
+                : 'Database is already up to date (0 pending migrations).';
+            $this->redirect('admin/system', ['success' => $msg]);
+        } catch (\Throwable $e) {
+            $this->redirect('admin/system', ['error' => 'Migration failed: ' . $e->getMessage()]);
+        }
     }
 }

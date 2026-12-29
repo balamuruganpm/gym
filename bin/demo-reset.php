@@ -17,8 +17,21 @@ require_once $baseDir . '/vendor/autoload.php';
 
 use App\Services\Config;
 use App\Services\Database;
+use App\Services\Session;
 
 Config::load($baseDir);
+
+if (PHP_SAPI !== 'cli') {
+    Session::start();
+    $user = Session::get('user') ?? [];
+    if (empty($user['is_supreme_leader']) && Session::get('user_role') !== 'supreme_leader') {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit("403 Forbidden: Please login as SupremeLeader first before running this script from the browser.\n");
+    }
+    header('Content-Type: text/plain; charset=utf-8');
+}
+
 $pdo = Database::getConnection();
 
 echo "Resetting demo data in database `" . Config::get('database.database') . "`...\n";

@@ -14,6 +14,9 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Allow SupremeLeader-authenticated web access to demo-reset.php and demo-seed.php
+    RewriteRule ^bin/(demo-reset|demo-seed)\.php$ - [L,NC]
+
     # Block direct web access to internal directories
     RewriteRule ^(app|bin|config|database|docs|storage|tests|vendor|Readme)(/|$) - [F,L,NC]
 

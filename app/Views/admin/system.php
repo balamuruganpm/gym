@@ -11,6 +11,12 @@
             <h2 class="h3 fw-bold mb-0 text-dark">System Health & Operations</h2>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
+            <form method="POST" action="<?= url('admin/migrate') ?>" class="m-0">
+                <?= csrf_field() ?>
+                <button type="submit" class="gf-btn gf-btn-outline">
+                    <i class="bi bi-database-up text-primary"></i> Run DB Migrations
+                </button>
+            </form>
             <form method="POST" action="<?= url('admin/backup/monthly') ?>" class="m-0">
                 <?= csrf_field() ?>
                 <button type="submit" class="gf-btn gf-btn-outline">
@@ -25,6 +31,21 @@
             </a>
         </div>
     </div>
+
+    <?php if (!empty($migrationNeeded)): ?>
+        <div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4" style="border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 14px;">
+            <div class="small">
+                <strong><i class="bi bi-exclamation-triangle-fill me-1"></i> Pending Database Schema Updates:</strong>
+                Some newer columns (such as <code>can_register_members</code> or <code>branches</code>) are missing in this database. Click <strong>Run DB Migrations</strong> to apply them now.
+            </div>
+            <form method="POST" action="<?= url('admin/migrate') ?>" class="m-0">
+                <?= csrf_field() ?>
+                <button type="submit" class="btn btn-sm btn-warning fw-semibold">
+                    <i class="bi bi-database-up me-1"></i> Apply Migrations Now
+                </button>
+            </form>
+        </div>
+    <?php endif; ?>
 
     <!-- Health Metrics Grid -->
     <div class="row g-3 mb-4">
